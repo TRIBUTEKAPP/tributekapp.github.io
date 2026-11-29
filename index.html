@@ -1955,34 +1955,42 @@ const SALUD_CUENTAS=[   // [cuenta de 12 dígitos, cuenta estándar, tarifa en %
   ['220105060101','23652501',6],['220105060102','23652502',4],['220105060103','23652503',2],['220105060104','23652504',1],['220105060105','23652505',3.5],['220105060106','23652506',3.5],['220105060107','23651511',null],
   ['220105060108','23652508',3.5],['220105060109','23652509',2],['220105060110','23659010',2],['220105060111','23652511',1],['220106060101','23653002',4],['220106060102','23653003',3.5],
   ['220108060101','23654001',2.5],['220108060102','23654002',3.5],['220110060101','23655001',20],['220110060102','23655002',20],['220115060101','23670401',15],['220115060102','23670301',null]];
-const SALUD_PREFIJO={'220101':'236505','220103':'236515','220104':'236520','220105':'236525','220106':'236530','220108':'236540','220110':'236550','220115':'236704','220116':'236805'};   // cuentas que no están en la tabla: se traducen por su grupo y los dos últimos dígitos
+/* Los grupos siguen la numeración del plan de cuentas estándar (grupo NN de la clase 22 = 2365 + NN×5: 01 salarios 236505, 03 honorarios 236515, 05 servicios 236525, 08 compras 236540, 10 pagos al exterior 236550…): del 220101 al 220114 es retención en la fuente, 220115 es el IVA retenido (2367) y 220116 la retención de ICA (2368).
+   Los grupos que ningún cliente ha usado todavía (02, 07, 09 y 11 a 14) se reconocen igual, para que una subcuenta nueva no se ignore sin aviso. 220117 (timbre) no es retención. */
+const SALUD_PREFIJO={'220101':'236505','220102':'236510','220103':'236515','220104':'236520','220105':'236525','220106':'236530','220107':'236535','220108':'236540','220109':'236545','220110':'236550','220111':'236555','220112':'236560','220113':'236565','220114':'236570','220115':'236704','220116':'236805'};   // cuentas que no están en la tabla: se traducen por su grupo y los dos últimos dígitos
 const SALUD_MAPA=new Map(SALUD_CUENTAS.map(c=>[c[0],c]));
 function ctaSaludAEstandar(c){const s=String(c||'').trim();if(s.length!==12||!/^\d+$/.test(s))return null;const t=SALUD_MAPA.get(s);if(t)return t[1];const p=SALUD_PREFIJO[s.slice(0,6)];return p?p+s.slice(-2):null;}
+/* Una cuenta de 12 dígitos del grupo 2201 que no se reconoce como retención ni es el timbre: se avisa si trae saldo o movimiento, porque no se analizaría */
+function ctaSaludSinReconocer(c){const s=String(c||'').trim();return/^2201\d{8}$/.test(s)&&!ctaSaludAEstandar(s)&&s.slice(4,6)!=='17';}
+function avisoSaludSinReconocer(lista){if(!lista.length)return null;const u=[...new Map(lista.map(x=>[x.cta,x])).values()],ej=u.slice(0,3).map(x=>x.cta+(x.nom?' «'+x.nom+'»':'')).join(', ');return'Hay '+(u.length===1?'una cuenta':u.length+' cuentas')+' del grupo 2201 que no se reconoce'+(u.length===1?'':'n')+' como retención y no se '+(u.length===1?'analiza':'analizan')+': '+ej+(u.length>3?' y '+(u.length-3)+' más':'')+'. Si son retenciones, hay que agregar su grupo a la tabla.';}
 function tarifaSalud(c,nom){const t=SALUD_MAPA.get(String(c||''));if(t&&t[2]!=null)return t[2];const m=/(\d+(?:[.,]\d+)?)\s*%/.exec(String(nom||''));return m&&!/x\s*mil/i.test(nom)?parseFloat(m[1].replace(',','.')):null;}
 const SALUD_NOMBRE_MAYOR={'2365':'RETENCION EN LA FUENTE','2367':'IMPUESTO A LAS VENTAS RETENIDO','2368':'IMPUESTO DE INDUSTRIA Y COMERCIO RETENIDO'};
 function parseBalanceSalud(rows){
   const nz=s=>String(s==null?'':s).toLowerCase().trim();let hi=-1,c=null;
   for(let i=0;i<Math.min((rows||[]).length,15)&&hi<0;i++){const t=(rows[i]||[]).map(nz),f=k=>t.indexOf(k);if(f('salcue')>=0&&f('salant')>=0&&f('saldeb')>=0&&f('salcre')>=0&&f('salnue')>=0){hi=i;c={cta:f('salcue'),nom:f('cuenom'),niv:f('cueniv'),sa:f('salant'),deb:f('saldeb'),cre:f('salcre'),sf:f('salnue')};}}
   if(hi<0)return{err:'No encontré el encabezado del libro mayor (salcue, cuenom, salant, saldeb, salcre, salnue).'};
-  const out=[],may={};let tr=0;
+  const out=[],may={},sinRec=[];let tr=0;
   for(let i=hi+1;i<rows.length;i++){const r=rows[i]||[],cta0=String(r[c.cta]==null?'':r[c.cta]).trim();if(!/^\d+$/.test(cta0))continue;
     const fila={cta:cta0,nom:c.nom>=0?String(r[c.nom]||'').trim():'',sa:num(r[c.sa])||0,deb:num(r[c.deb])||0,cre:num(r[c.cre])||0,sf:num(r[c.sf])||0};
     if(/^2201/.test(cta0)&&cta0.length<12)continue;   // los grupos de la retención se reemplazan por los mayores 2365, 2367 y 2368
     const std=ctaSaludAEstandar(cta0);
+    if(!std&&ctaSaludSinReconocer(cta0)&&(fila.sa||fila.deb||fila.cre||fila.sf))sinRec.push({cta:cta0,nom:fila.nom});
     if(std){tr++;const f=Object.assign({},fila,{cta:std,ctaOrig:cta0});out.push(f);const m=std.slice(0,4);const a=may[m]=may[m]||{sa:0,deb:0,cre:0,sf:0};a.sa+=f.sa;a.deb+=f.deb;a.cre+=f.cre;a.sf+=f.sf;}
     else out.push(fila);}
   if(!out.length)return{err:'No encontré cuentas en el libro mayor.'};
   for(const [m,a] of Object.entries(may))out.push({cta:m,nom:SALUD_NOMBRE_MAYOR[m],sa:a.sa,deb:a.deb,cre:a.cre,sf:a.sf,sintetica:true});
-  return{rows:out,formato:'libro mayor general del software de salud (impuestos en la clase 22: '+tr+' cuentas de retención pasadas a 2365, 2367 y 2368)',ctasTraducidas:tr};
+  const av=avisoSaludSinReconocer(sinRec);
+  return Object.assign({rows:out,formato:'libro mayor general del software de salud (impuestos en la clase 22: '+tr+' cuentas de retención pasadas a 2365, 2367 y 2368)',ctasTraducidas:tr},av?{avisos:[av]}:{});
 }
 function parseMovimientoSalud(rows){
   const nz=s=>String(s==null?'':s).toLowerCase().trim();let hi=-1,c=null;
   for(let i=0;i<Math.min((rows||[]).length,15)&&hi<0;i++){const t=(rows[i]||[]).map(nz),f=k=>t.indexOf(k);
     if(f('as_movcue')>=0&&f('as_movnit')>=0&&f('as_movdoc')>=0&&f('ac_debitos')>=0&&f('ac_creditos')>=0){hi=i;c={cta:f('as_movcue'),nom:f('as_cuenom'),nit:f('as_movnit'),ter:f('as_nitnom'),ano:f('as_movano'),mes:f('as_movmes'),fue:f('as_movfue'),doc:f('as_movdoc'),des:f('as_movdes'),cco:f('as_movcco'),deb:f('ac_debitos'),cre:f('ac_creditos')};}}
   if(hi<0)return{err:'No encontré el encabezado del movimiento (as_movcue, as_movnit, as_movdoc, ac_debitos, ac_creditos).'};
-  const tx=v=>String(v==null?'':v).trim(),out=[];let tr=0,conBase=0,pagos=0;
+  const tx=v=>String(v==null?'':v).trim(),out=[],sinRec=[];let tr=0,conBase=0,pagos=0;
   for(let i=hi+1;i<rows.length;i++){const r=rows[i]||[],cta0=tx(r[c.cta]);if(!/^\d{4,}$/.test(cta0))continue;
     const nit=tx(r[c.nit]),terN=c.ter>=0?tx(r[c.ter]):'',deb=num(r[c.deb])||0,cre=num(r[c.cre])||0,fuente=c.fue>=0?tx(r[c.fue]):'',std=ctaSaludAEstandar(cta0);let cta=std||cta0,nom=c.nom>=0?tx(r[c.nom]):'';
+    if(!std&&ctaSaludSinReconocer(cta0)&&(deb||cre))sinRec.push({cta:cta0,nom});
     const pago=!!std&&deb>0&&cre===0&&(digits(nit)==='800197268'||/DIRECCION DE IMPUESTOS/i.test(terN)||fuente==='23')&&!/^2368/.test(std);   // pago de la declaración: débito a la DIAN, no una retención
     let ctaPagada;if(pago){ctaPagada=std;cta='23657501';nom='PAGO DE RETENCIONES (DIAN)';pagos++;}
     const t=std&&!pago?tarifaSalud(cta0,nom):null;if(std&&!pago&&t&&!/%/.test(nom))nom=nom+' '+t+'%';
@@ -1990,7 +1998,8 @@ function parseMovimientoSalud(rows){
     out.push({fecha:'',doc:String(tx(r[c.doc])).replace(/^0+(?=\d)/,''),cta,ctaOrig:std?cta0:undefined,nom,ter:/^\d+$/.test(nit)?nit:nit.toUpperCase(),terRaw:nit,terN,desc:c.des>=0?tx(r[c.des]):'',cc:c.cco>=0&&tx(r[c.cco])!=='00'?tx(r[c.cco]):'',fuente,anio:c.ano>=0?tx(r[c.ano]):'',mes:c.mes>=0?tx(r[c.mes]):'',deb,cre,base,ret:null,baseEstimada:base!=null||undefined,pago:pago||undefined,ctaPagada});}
   if(!out.length)return{err:'No encontré movimientos en el archivo.'};
   const per=[...new Set(out.map(x=>x.anio&&x.mes?x.anio+'-'+x.mes:'').filter(Boolean))];
-  return{rows:out,hasBase:conBase>0,baseEstimada:conBase>0,formato:'movimiento por cuenta y tercero del software de salud (impuestos en la clase 22'+(conBase?'; sin base en el reporte: se estima como retención ÷ tarifa de la cuenta':'')+')',ctasTraducidas:tr,pagos,periodoTxt:per.join(', ')};
+  const av=avisoSaludSinReconocer(sinRec);
+  return Object.assign({rows:out,hasBase:conBase>0,baseEstimada:conBase>0,formato:'movimiento por cuenta y tercero del software de salud (impuestos en la clase 22'+(conBase?'; sin base en el reporte: se estima como retención ÷ tarifa de la cuenta':'')+')',ctasTraducidas:tr,pagos,periodoTxt:per.join(', ')},av?{avisos:[av]}:{});
 }
 /* Módulo de cuentas por pagar del software de salud (exportación en CSV): una fila por causación, retención en la fuente (R), retención de IVA (E), IVA (I), ReteICA (A) o descuento, con NIT, número de documento
    (el mismo del movimiento contable), prefijo y número de la factura, FECHA, valor y BASE REAL. Solo se leen R, E y A; se une con el movimiento por documento, NIT y valor (enriquecerSalud) y le da a cada retención su base real, su fecha y su factura. */
@@ -13830,7 +13839,7 @@ async function loadSlot(k,files,opc){
     else if(S.imp!=='reteica'&&ica&&!otro)r.avisos=(r.avisos||[]).concat('Este informe es de ICA (cuentas 2368): no trae retención en la fuente ni IVA; sirve para ReteICA.');}
   if(k==='det'&&r.fechasDeMovimiento)info2+=' · fecha de '+r.fechasDeMovimiento+(r.fechasDeMovimiento===1?' línea corregida':' líneas corregidas')+' con la hoja de movimiento del mismo libro (Excel había intercambiado el día y el mes)';
   if(k==='det'&&r.nitDeCompras)info2+=' · NIT de '+r.nitDeCompras+(r.nitDeCompras===1?' línea tomado':' líneas tomado')+' del informe de compras del mismo libro';
-  if((k==='led'||k==='det')&&r.avisos&&r.avisos.length){info2+=' · OJO: '+r.avisos.join(' · ');warn2=true;}
+  if((k==='led'||k==='det'||k==='bal')&&r.avisos&&r.avisos.length){info2+=' · OJO: '+r.avisos.join(' · ');warn2=true;}   // los avisos del lector (también los del balance: cuentas del software de salud sin reconocer)
   if(ct&&ct.avisos.length){info2+=' · OJO: '+ct.avisos.join(' · ');warn2=true;}
   DD[k]={names,parsed:k==='form'?r:r,info:info2,warn:warn2,partes:k==='dian'?r.partes:undefined};
 }
@@ -14720,7 +14729,7 @@ function tabChecklist(c){
 /* ---- Carpeta de trabajo (opcional): la última versión de cada check list se guarda también en una carpeta que la persona elige (Chrome y Edge).
    El archivo va del navegador a su carpeta; no pasa por ningún servidor. Se reemplaza la versión anterior del mismo cliente y período (mismo nombre de archivo).
    Junto al Excel queda un registro liviano (fecha, resultado de las revisiones y checklist), sin datos de los terceros del cliente. La carpeta se recuerda en el navegador (IndexedDB). ---- */
-const APP_ENTREGA='fase4b-entrega86';
+const APP_ENTREGA='fase4b-entrega87';
 const carpetaSoportada=()=>typeof window.showDirectoryPicker==='function'&&!!window.indexedDB;
 function idbCarpeta(modo,valor){const llave=cuentaFirma()?'carpeta:'+cuentaFirma().firma_id:'carpeta';return new Promise((res,rej)=>{try{const rq=indexedDB.open('mesa_carpeta',1);rq.onupgradeneeded=()=>rq.result.createObjectStore('h');rq.onerror=()=>rej(rq.error);
   rq.onsuccess=()=>{const db=rq.result,tx=db.transaction('h',modo==='get'?'readonly':'readwrite'),st=tx.objectStore('h'),r=modo==='get'?st.get(llave):modo==='set'?st.put(valor,llave):st.delete(llave);r.onerror=()=>rej(r.error);tx.oncomplete=()=>{db.close();res(modo==='get'?r.result:true);};tx.onerror=()=>rej(tx.error);};}catch(e){rej(e);}});}
