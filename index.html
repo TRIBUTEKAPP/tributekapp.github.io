@@ -608,6 +608,8 @@ table.pend tr.pend-ok{opacity:.78}
 .ctl-cli{display:flex;flex-direction:column;min-width:0}.ctl-cli b{overflow-wrap:anywhere}.ctl-cli small{color:var(--muted)}.ctl-est{display:flex;flex-direction:column;gap:4px;align-items:flex-start}.ctl-acc{display:flex;gap:8px;flex-wrap:wrap}
 @media (max-width:900px){.inf-ctl-g,.ctl-bar{grid-template-columns:1fr}.ctl-fila{grid-template-columns:1fr}}
 .ctl-bar input[type=search]{font:inherit;padding:9px 12px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface);color:var(--ink);box-sizing:border-box;min-height:42px}.ctl-bar select{min-height:42px}
+.ctl-obl.ok{border-left:4px solid var(--ok)}.pend-acc{display:flex;gap:8px;flex-wrap:wrap}tr.sel td{background:var(--soft)}
+.inf-ctl-mini{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.inf-ctl-mini .btn{padding:6px 12px;font-size:13px}
 
 </style>
 </head>
@@ -1464,6 +1466,7 @@ function msg(codigo, vars) {
    26 · Espacio de informes: valor de la declaración, planilla con imágenes y secciones
    27 · Cuentas de retención distintas de las estándar (por cliente)
    28 · Control de informes realizados (por cliente y mes)
+   29 · IVA e ICA: solo control (la app revisa únicamente retenciones)
 */
 /* ===== Motor de validación (funciones puras) ===== */
 /* ########## SECCIÓN 1 · Conceptos, cuentas por defecto y utilidades de números y texto ########## */
@@ -11987,7 +11990,7 @@ const _MES_L=['enero','febrero','marzo','abril','mayo','junio','julio','agosto',
 function fechaLargaES(iso){const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso||''));return m?(+m[3])+' de '+_MES_L[+m[2]-1]+' de '+m[1]:'';}   // «28 de septiembre de 2026»
 function periodoCortoES(p){const s=String(p||'');let m=/^(\d{4})-(\d{2})$/.exec(s);if(m)return _MES_C[+m[2]-1]+' '+m[1];m=/^(\d{4})-B([1-6])$/.exec(s);if(m){const n=+m[2];return _MES_C[2*n-2]+' - '+_MES_C[2*n-1]+' '+m[1];}return /^\d{4}$/.test(s)?s:'N/A';}
 function nitConPuntos(nit){const p=partirNit(nit),b=p&&p.base?String(p.base):'';if(!b)return String(nit||'').trim();return b.replace(/\B(?=(\d{3})+(?!\d))/g,'.')+(p.dv!=null&&p.dv!==''?'-'+p.dv:'');}
-function periodoLargoES(p){const s=String(p||''),C=x=>x.charAt(0).toUpperCase()+x.slice(1);let m=/^(\d{4})-(\d{2})$/.exec(s);if(m)return C(_MES_L[+m[2]-1])+' '+m[1];m=/^(\d{4})-B([1-6])$/.exec(s);if(m){const n=+m[2];return C(_MES_L[2*n-2])+' - '+C(_MES_L[2*n-1])+' '+m[1];}return /^\d{4}$/.test(s)?s:'N/A';}   // «Mayo 2026», «Mayo - Junio 2026»
+function periodoLargoES(p){const s=String(p||''),C=x=>x.charAt(0).toUpperCase()+x.slice(1);let m=/^(\d{4})-(\d{2})$/.exec(s);if(m)return C(_MES_L[+m[2]-1])+' '+m[1];m=/^(\d{4})-B([1-6])$/.exec(s);if(m){const n=+m[2];return C(_MES_L[2*n-2])+' - '+C(_MES_L[2*n-1])+' '+m[1];}m=/^(\d{4})-C([1-3])$/.exec(s);if(m){const n=+m[2];return C(_MES_L[4*n-4])+' - '+C(_MES_L[4*n-1])+' '+m[1];}return /^\d{4}$/.test(s)?s:'N/A';}   // «Mayo 2026», «Mayo - Junio 2026»
 function nitInforme(nit){return 'NIT. '+nitConPuntos(nit).replace(/-(\d)$/,' – $1');}   // «NIT. 901.720.331 – 0»
 const ALCANCE_INFORME='La información suministrada en las declaraciones presentadas se cruza con los libros auxiliares, balance de comprobación del periodo, revisión de soportes digitales aleatorios suministrados por la administración bajo NIIF.';
 const SIN_HALLAZGOS_INFORME='Se efectúa la revisión del impuesto antes mencionado, el cual fue verificado con auxiliares y soportes aleatorios escaneados entregados por la administración.';
@@ -12118,11 +12121,12 @@ function validarClienteInforme(ext,cli){
   return{ok:false,estado:'indeterminado',msg:'No pude confirmar que sea el informe de este cliente: '+(nb?'el cliente abierto no tiene NIT para compararlo':'el informe no trae NIT ni un nombre parecido')+'. No se tomó nada.'};}
 /* Agrega a las personas actuales las nuevas que no estén ya (por nombre, sin importar tildes ni mayúsculas) */
 function combinarPersonas(actuales,nuevas){const out=(actuales||[]).map(p=>({nombre:p.nombre,cargo:p.cargo})),vistos=new Set(out.map(p=>_plN(p.nombre)));for(const p of nuevas||[]){const k=_plN(p.nombre);if(k&&!vistos.has(k)){vistos.add(k);out.push({nombre:p.nombre,cargo:p.cargo||''});}}return out;}
-/* Nombre del archivo del informe: «10. Revisión de impuestos Octubre - Cliente.docx». El número es el del mes del período revisado, con dos cifras («05.»); un bimestre usa su último mes para el número y «Septiembre - Octubre» como mes; un año, «12.» y el año. El cliente va sin la sociedad (S.A.S., Ltda., S.A.…) y sin los signos que los archivos no admiten. */
+/* Nombre del archivo del informe: «10. Revisión de impuestos Octubre - Cliente.docx». El número es el del mes del período revisado, con dos cifras («05.»); un bimestre usa su último mes para el número y «Septiembre - Octubre» como mes; un cuatrimestre de IVA, su último mes y «Mayo - Agosto»; un año, «12.» y el año. El cliente va sin la sociedad (S.A.S., Ltda., S.A.…) y sin los signos que los archivos no admiten. */
 function nombreArchivoInforme(razon,periodo){
   const C=x=>x.charAt(0).toUpperCase()+x.slice(1),p=String(periodo||'');let num='',mes='',m;
   if((m=/^(\d{4})-(\d{2})$/.exec(p))&&+m[2]>=1&&+m[2]<=12){num=m[2];mes=C(_MES_L[+m[2]-1]);}
   else if((m=/^(\d{4})-B([1-6])$/.exec(p))){const b=+m[2];num=String(2*b).padStart(2,'0');mes=C(_MES_L[2*b-2])+' - '+C(_MES_L[2*b-1]);}
+  else if((m=/^(\d{4})-C([1-3])$/.exec(p))){const q=+m[2];num=String(4*q).padStart(2,'0');mes=C(_MES_L[4*q-4])+' - '+C(_MES_L[4*q-1]);}   // IVA cuatrimestral: el último mes del cuatrimestre y los dos extremos en letras
   else if((m=/^(\d{4})$/.exec(p))){num='12';mes=m[1];}
   let cli=String(razon==null?'':razon).replace(/[\\\/:*?"<>|\u0000-\u001f]+/g,' ').replace(/\s+/g,' ').trim();
   for(let i=0;i<3;i++)cli=cli.replace(/[\s,]+(S\.?\s?A\.?\s?S\.?|S\.?\s?A\.?|LTDA\.?|E\.?\s?U\.?|S\.?\s?EN\s?C\.?)$/i,'').trim();
@@ -12176,7 +12180,7 @@ function separarTercerosEnBalance(rows){
   return{rows:cuentas,separados:sep.length,terceros:cuenta.size};}
 /* ########## SECCIÓN 28 · Control de informes realizados (por cliente y mes) ########## */
 /* Para llevar el control de qué clientes ya tienen hecho el informe de la revisión de un mes: cada cliente guarda en su perfil, por mes («2026-10»), que el informe está hecho, la fecha y una nota. */
-function mesDelPeriodo(p){const s=String(p||'');let m=/^(\d{4})-(0[1-9]|1[0-2])$/.exec(s);if(m)return s;m=/^(\d{4})-B([1-6])$/.exec(s);if(m)return m[1]+'-'+String(2*+m[2]).padStart(2,'0');m=/^(\d{4})$/.exec(s);return m?m[1]+'-12':'';}   // el mes del informe de un período: el mes, el último mes del bimestre o diciembre del año
+function mesDelPeriodo(p){const s=String(p||'');let m=/^(\d{4})-(0[1-9]|1[0-2])$/.exec(s);if(m)return s;m=/^(\d{4})-B([1-6])$/.exec(s);if(m)return m[1]+'-'+String(2*+m[2]).padStart(2,'0');m=/^(\d{4})-C([1-3])$/.exec(s);if(m)return m[1]+'-'+String(4*+m[2]).padStart(2,'0');m=/^(\d{4})$/.exec(s);return m?m[1]+'-12':'';}   // el mes del informe de un período: el mes, el último mes del bimestre o diciembre del año
 function fechaDMA(iso){const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso||''));return m?m[3]+'/'+m[2]+'/'+m[1]:'';}
 function ultimosMeses(n,desde){const m=/^(\d{4})-(\d{2})/.exec(String(desde||''));let y=m?+m[1]:new Date().getFullYear(),mm=m?+m[2]:new Date().getMonth()+1;const out=[];for(let i=0;i<n;i++){out.push(y+'-'+String(mm).padStart(2,'0'));mm--;if(mm<1){mm=12;y--;}}return out;}
 function informeHecho(c,mes){const x=c&&c.informesHechos&&typeof c.informesHechos==='object'?c.informesHechos[mes]:null;return x&&x.hecho?x:null;}
@@ -12190,6 +12194,11 @@ function controlInformes(clientes,mes,filtro,q){
   if(filtro==='pendientes')rows=rows.filter(x=>!x.hecho);else if(filtro==='realizados')rows=rows.filter(x=>x.hecho);
   if(qq)rows=rows.filter(x=>n(x.razon).includes(qq)||(dq.length>=3&&x.nit.replace(/\D/g,'').includes(dq)));
   return{rows,total:todos.length,hechos,pendientes:todos.length-hechos,pct:todos.length?Math.round(hechos/todos.length*100):0};}
+/* ########## SECCIÓN 29 · IVA e ICA: solo control (la app revisa únicamente retenciones) ########## */
+/* La revisión con archivos, validación y checklist es solo de retención en la fuente y de retención de ICA. El IVA y el ICA conservan sus datos (perfil, calendario y lo que ya se haya guardado por período) y se llevan como control: cada período queda Pendiente o Revisado.
+   El código de la revisión de ICA se conserva: para volver a activarla basta quitar «ica» de esta lista. */
+const IMPS_CONTROL=['iva','ica'];
+function esImpControl(imp){return IMPS_CONTROL.includes(imp);}
 
 
 
@@ -13847,6 +13856,10 @@ function aplFlags(){   // qué ítems condicionales del check list aplican con l
     return aplicaRentasTrabajo({lineas:_aplCache.lineas,rules:_aplCache.rules});}catch(e){return false;}})();
   return{rentas};}
 function estadoRevision(c,key,imp){
+  if(esImpControl(imp)){   // IVA e ICA: solo control: Pendiente o Revisado (lo que se guardó antes con el checklist completo se respeta)
+    const cm=cierreManual(c,key);if(cm)return{t:'Revisado el '+fmtFechaCorta(cm.fecha).replace(/ \d{4}$/,'')+(cm.por?' · '+cm.por:''),k:'ok',manual:true,ctl:true};
+    const p=c.periods&&c.periods[key],M=checkMarcables(imp,{rentas:aplicaRentasPorResumen(p)}),marks=p?M.filter(i=>p.ck&&p.ck[i.id]&&p.ck[i.id].v).length:0;
+    return M.length&&marks>=M.length?{t:'Revisado (checklist anterior)',k:'ok',ctl:true}:{t:'Pendiente',k:'na',ctl:true};}
   const cm=cierreManual(c,key);if(cm)return{t:'Cerrada manualmente el '+fmtFechaCorta(cm.fecha).replace(/ \d{4}$/,'')+(cm.por?' · '+cm.por:''),k:'ok',manual:true};
   const p=c.periods&&c.periods[key],M=checkMarcables(imp||'retefuente',{rentas:aplicaRentasPorResumen(p)});
   const marks=p?M.filter(i=>p.ck&&p.ck[i.id]&&p.ck[i.id].v).length:0;
@@ -13872,8 +13885,8 @@ function viewPend(){
   const sinNit=cli.filter(c=>nitDigito(c.nit)==null).length;
   const mesTxt=MESES_ES[+S.pendMes.slice(5,7)-1]+' de '+S.pendMes.slice(0,4);
   const pend=items.filter(r=>r.est.k!=='ok'),rev=items.filter(r=>r.est.k==='ok'),ver=S.pendVer==='rev'||S.pendVer==='todas'?S.pendVer:'pend',lista=ver==='pend'?pend:ver==='rev'?rev:items;   // lo ya revisado (cerrado a mano o con el checklist completo) se oculta por defecto
-  const fila=r=>{const ch=chipVence(r.o.fecha),ok=r.est.k==='ok',urg=!ok&&r.dias<0?'<span class="chip err">Vencido sin revisión completa</span>':!ok&&r.est.k==='na'&&r.dias<=3&&r.dias>=0?'<span class="chip warn">Revisión sin iniciar</span>':'',cls=ok?'pend-ok':r.dias<0?'pend-venc':r.dias===0?'pend-hoy':'';
-    return `<tr class="${cls}"><td><div class="pend-vence"><span>${esc(fmtFechaCorta(r.o.fecha))}</span><span class="chip ${ch.k}">${esc(ch.t)}</span></div></td><td><b>${esc(r.c.razon)}</b></td><td>${esc(IMP_NOMBRE[r.o.imp])}</td><td>${esc(String(r.o.txt).replace(/^Retención de (?=[a-záéíóúñ]+ de \d{4}$)/i,''))}</td><td>${esc(r.c.encargado||'')}</td><td><div class="pend-est"><span class="chip ${r.est.k}">${esc(r.est.t)}</span>${urg}</div></td><td><button class="btn ghost" data-a="openp" data-id="${esc(r.c.id)}" data-imp="${esc(r.o.imp)}" data-p="${esc(r.o.id)}">Abrir</button></td></tr>`;};
+  const fila=r=>{const ch=chipVence(r.o.fecha),ok=r.est.k==='ok',urg=!ok&&r.dias<0?'<span class="chip err">'+(r.est.ctl?'Vencido sin revisar':'Vencido sin revisión completa')+'</span>':!ok&&!r.est.ctl&&r.est.k==='na'&&r.dias<=3&&r.dias>=0?'<span class="chip warn">Revisión sin iniciar</span>':'',cls=ok?'pend-ok':r.dias<0?'pend-venc':r.dias===0?'pend-hoy':'';
+    return `<tr class="${cls}"><td><div class="pend-vence"><span>${esc(fmtFechaCorta(r.o.fecha))}</span><span class="chip ${ch.k}">${esc(ch.t)}</span></div></td><td><b>${esc(r.c.razon)}</b></td><td>${esc(IMP_NOMBRE[r.o.imp])}</td><td>${esc(String(r.o.txt).replace(/^Retención de (?=[a-záéíóúñ]+ de \d{4}$)/i,''))}</td><td>${esc(r.c.encargado||'')}</td><td><div class="pend-est"><span class="chip ${r.est.k}">${esc(r.est.t)}</span>${urg}</div></td><td><div class="pend-acc">${esImpControl(r.o.imp)?`<button class="btn ${r.est.k==='ok'?'ghost':''}" data-a="ctlrev" data-id="${esc(r.c.id)}" data-imp="${esc(r.o.imp)}" data-p="${esc(r.o.id)}">${r.est.k==='ok'?'Reabrir':'Marcar revisado'}</button>`:''}<button class="btn ghost" data-a="openp" data-id="${esc(r.c.id)}" data-imp="${esc(r.o.imp)}" data-p="${esc(r.o.id)}">Abrir</button></div></td></tr>`;};
   const tabla=lista.length?`<div class="scroll"><table class="pend"><thead><tr><th>Vence</th><th>Cliente</th><th>Impuesto</th><th>Período</th><th>Encargado</th><th>Estado de la revisión</th><th></th></tr></thead><tbody>${lista.map(fila).join('')}</tbody></table></div>`
     :!items.length?'<p class="hint">No hay obligaciones que venzan en ese mes con los perfiles y los calendarios cargados.</p>'
     :ver==='pend'?`<div class="pend-vacio" role="status"><b>Todo al día</b><p>Las ${items.length} obligaciones de ${esc(mesTxt)} ya están revisadas.</p><button class="btn ghost" type="button" data-a="pendver" data-v="rev">Ver las revisadas</button></div>`
@@ -14066,18 +14079,18 @@ function render(){
   if(!c){main.innerHTML=`<div class="empty"><h2>Bienvenido a la Revisión de impuestos</h2><p>Guarda los datos clave de cada cliente una sola vez. Después, en cada período cargas lo que te envía y la app hace los cruces por ti.</p>
    <ol class="steps"><li><b>Crea el cliente</b> con su NIT, UVT, cuentas y ajustes propios.</li><li><b>Carga los archivos del mes:</b> balance, borrador del 350, movimiento y reportes de la DIAN.</li><li><b>Revisa los hallazgos</b> y firma el checklist con lo que sí requiere criterio.</li></ol>
    <button class="btn" data-a="new">Crear primer cliente</button></div>`;return;}
-  const tabs=S.imp==='retefuente'?[['cliente','Cliente'],['archivos','Archivos del mes'],['validacion','Validación'],['checklist','Checklist']]:S.imp==='reteica'?[['cliente','Cliente'],['archivos','Archivos del bimestre'],['validacion','Validación'],['checklist','Checklist']]:S.imp==='ica'?[['cliente','Cliente'],['archivos',c.icaRegimen==='Bimestral'?'Archivos del bimestre':'Archivos del año'],['validacion','Validación'],['checklist','Checklist']]:[['cliente','Cliente'],['checklist','Checklist']];
-  if(!tabs.some(t=>t[0]===S.tab))S.tab='checklist';
+  const tabs=esImpControl(S.imp)?[['control','Control del período'],['cliente','Cliente']]:S.imp==='retefuente'?[['cliente','Cliente'],['archivos','Archivos del mes'],['validacion','Validación'],['checklist','Checklist']]:S.imp==='reteica'?[['cliente','Cliente'],['archivos','Archivos del bimestre'],['validacion','Validación'],['checklist','Checklist']]:S.imp==='ica'?[['cliente','Cliente'],['archivos',c.icaRegimen==='Bimestral'?'Archivos del bimestre':'Archivos del año'],['validacion','Validación'],['checklist','Checklist']]:[['cliente','Cliente'],['checklist','Checklist']];
+  if(!tabs.some(t=>t[0]===S.tab))S.tab=esImpControl(S.imp)?'control':'checklist';
   asegurarPer(c);if(S.imp==='reteica'&&S.per.reteica)syncRica(c);if(S.imp==='ica'&&S.per.ica)syncIca(c);
   const fv=S.imp==='retefuente'?venceRetefuente(allCals(),S.period,c.nit):fechaObligacion(c,allCals(),S.imp,S.per[S.imp]);
   const idPer=S.imp==='retefuente'?S.period:S.per[S.imp];
   const chipFecha=(()=>{if(!fv)return'';const ch=chipVence(fv);return ' <span class="chip '+ch.k+'" title="Vencimiento del período '+esc(idPer)+'">vence el '+esc(fmtFecha(fv))+' · '+esc(ch.t)+'</span>';})();
   main.innerHTML=bannerRespaldo()+avisoPerfil(c)+`<div class="head"><div><button class="hm-back" data-a="home">${ICO.back}Todos los clientes</button><h2>${esc(c.razon||'Nuevo cliente')}</h2><div class="meta">${esc(c.nit?'NIT '+c.nit:'Completa y guarda el perfil')}${c.encargado?' · Encargado: '+esc(c.encargado):''} <span class="chip na">${esc(IMP_NOMBRE[S.imp])}</span>${chipFecha}</div></div>
    ${controlPeriodo(c)}</div>
-   <div class="tabs imps" role="tablist" aria-label="Impuesto">${IMPS.map(i=>`<button role="tab" data-a="imp" data-t="${i}" aria-selected="${S.imp===i}">${IMP_NOMBRE[i]}</button>`).join('')}</div>
+   <div class="tabs imps" role="tablist" aria-label="Impuesto">${IMPS.map(i=>`<button role="tab" data-a="imp" data-t="${i}" aria-selected="${S.imp===i}">${IMP_NOMBRE[i]}${esImpControl(i)?' · control':''}</button>`).join('')}</div>
    <div class="tabs" role="tablist">${tabs.map(t=>`<button role="tab" data-a="tab" data-t="${t[0]}" aria-selected="${S.tab===t[0]}">${t[1]}</button>`).join('')}</div>
-   ${(S.tab==='archivos'||S.tab==='cliente')&&(S.imp==='reteica'?S.rica.results:S.imp==='ica'?S.ica.results:S.results)?`<div class="row dlbar"><span class="hint">Ya hay una revisión ejecutada para este período.</span><button class="btn ghost" data-a="dl">Descargar papel de trabajo (.xlsx)</button><button class="btn ghost" data-a="informe" title="La carta de revisión de impuestos para el cliente, en Word">Generar informe (Word)</button>${carpetaLinea()}</div>`:''}
-   ${S.tab==='cliente'?tabCliente(c):((S.imp==='reteica'||S.imp==='ica')&&!S.per[S.imp])?tabChecklist(c):S.tab==='archivos'?(S.imp==='reteica'?tabArchivosR(c):S.imp==='ica'?tabArchivosI(c):tabArchivos(c)):S.tab==='validacion'?tabValidacion(c):tabChecklist(c)}`;
+   ${(S.tab==='archivos'||S.tab==='cliente')&&(S.imp==='reteica'?S.rica.results:esImpControl(S.imp)?null:S.imp==='ica'?S.ica.results:S.results)?`<div class="row dlbar"><span class="hint">Ya hay una revisión ejecutada para este período.</span><button class="btn ghost" data-a="dl">Descargar papel de trabajo (.xlsx)</button><button class="btn ghost" data-a="informe" title="La carta de revisión de impuestos para el cliente, en Word">Generar informe (Word)</button>${carpetaLinea()}</div>`:''}
+   ${S.tab==='cliente'?tabCliente(c):esImpControl(S.imp)?tabControlObligacion(c):((S.imp==='reteica'||S.imp==='ica')&&!S.per[S.imp])?tabChecklist(c):S.tab==='archivos'?(S.imp==='reteica'?tabArchivosR(c):S.imp==='ica'?tabArchivosI(c):tabArchivos(c)):S.tab==='validacion'?tabValidacion(c):tabChecklist(c)}`;
 }
 /* ########## SECCIÓN 7 · Tablero de clientes (pantalla de inicio) ########## */
 /* El tablero muestra a TODOS los clientes a la vez, con el estado de sus impuestos en el mes elegido. Se ve cuando no hay un cliente abierto o al pulsar «Inicio» / «‹ Todos los clientes». */
@@ -14093,6 +14106,17 @@ function reabrirRevision(c,key){const p=c.periods&&c.periods[key];if(p)delete p.
 function confirmarCierre(items){const m=msg('CIE-CON-001',{lista:items.map(x=>x.etq+' — '+x.est.toLowerCase()).join('; ')});
   return pedirConfirmacion({titulo:'Marcar como revisado',texto:[m.texto,m.importa,m.ayuda].filter(Boolean).join(' '),si:'Sí, marcar como revisado',no:'Cancelar',claseSi:''});}
 function etiquetaPeriodoAct(c){if(S.imp==='retefuente')return IMP_NOMBRE.retefuente+' de '+periodoTxt(S.period);const per=periodosActual(c).find(x=>x.id===S.per[S.imp]);return IMP_NOMBRE[S.imp]+(per?' · '+per.txt:'');}
+/* IVA e ICA: la app no los revisa; se lleva el control de cada período (Pendiente o Revisado) con su vencimiento */
+function tabControlObligacion(c){
+  const imp=S.imp,nom=IMP_NOMBRE[imp],ps=periodosActual(c),id=S.per[imp],hoy=hoyISO();
+  const intro=`<p class="hint">La app revisa únicamente retenciones. Para ${esc(nom)} lleva el control: marca cada período como <b>revisado</b> cuando termines tu revisión (queda con la fecha y el encargado) o déjalo <b>pendiente</b>.</p>`;
+  if(!ps.length)return`<div class="panel"><h3>${esc(nom)} · control</h3>${intro}<p class="hint">Este cliente no tiene obligación de ${esc(nom)} con calendario cargado. Revisa en la pestaña «Cliente» el perfil (${imp==='iva'?'responsable de IVA y periodicidad':'régimen de ICA y municipio'}) y que el calendario tributario del año esté cargado.</p></div>`;
+  const enCurso=(ps.filter(o=>o.fecha>=hoy)[0]||ps[ps.length-1]),act=ps.find(o=>o.id===id)||enCurso,key=periodoKey(imp,act.id),e=estadoRevision(c,key,imp),ch=chipVence(act.fecha);
+  const fila=o=>{const k=periodoKey(imp,o.id),x=estadoRevision(c,k,imp),v=chipVence(o.fecha);return`<tr class="${o.id===act.id?'sel':''}"><td>${esc(o.txt)}${o.id===enCurso.id?' <span class="chip warn">período en curso</span>':''}</td><td>${esc(fmtFecha(o.fecha))} <span class="chip ${v.k}">${esc(v.t)}</span></td><td><span class="chip ${x.k}">${esc(x.t)}</span></td><td><button class="btn ${x.k==='ok'?'ghost':''}" type="button" data-a="ctlrev" data-id="${esc(c.id)}" data-imp="${esc(imp)}" data-p="${esc(o.id)}">${x.k==='ok'?'Reabrir':'Marcar como revisado'}</button></td></tr>`;};
+  return`<div class="panel ctl-obl ${e.k==='ok'?'ok':''}"><h3>${esc(nom)} · ${esc(act.txt)}</h3>${intro}
+    <div class="row" style="gap:10px;align-items:center;margin-top:6px"><span class="chip ${e.k}" role="status">${esc(e.t)}</span><span class="hint">Vence el ${esc(fmtFecha(act.fecha))}</span><span class="chip ${ch.k}">${esc(ch.t)}</span>
+      <button class="btn ${e.k==='ok'?'ghost':''}" type="button" data-a="ctlrev" data-id="${esc(c.id)}" data-imp="${esc(imp)}" data-p="${esc(act.id)}">${e.k==='ok'?'Reabrir (dejar pendiente)':'Marcar como revisado'}</button></div></div>
+    <div class="panel"><h3>Todos los períodos de ${esc(nom)}</h3><div class="scroll"><table><thead><tr><th>Período</th><th>Vence</th><th>Estado</th><th></th></tr></thead><tbody>${ps.map(fila).join('')}</tbody></table></div></div>`;}
 function panelCierre(c){
   const key=pkeyAct(),cm=cierreManual(c,key),e=estadoRevision(c,key,S.imp);
   if(cm)return `<div class="panel cierre ok" role="status"><div><h3>Revisión cerrada manualmente</h3><p class="hint">El ${esc(fmtFecha(cm.fecha))}${cm.por?' · '+esc(cm.por):''} — ${esc(mt('CIE-MAN-001'))}</p></div><button class="btn ghost" data-a="reabrir">Reabrir revisión</button></div>`;
@@ -14101,7 +14125,7 @@ function panelCierre(c){
 }
 function nGuardados(){return S.clients.filter(c=>!c._new).length;}
 function enInicio(){return S.view==='home'||(!cur()&&S.view!=='pend'&&S.view!=='norma'&&S.view!=='informes');}
-function estadoCorto(e){return e.manual?'Cerrada':e.k==='ok'?'Completa':e.k==='warn'?((e.t.match(/\((\d+\/\d+)\)/)||[])[1]||'En revisión'):'Sin iniciar';}
+function estadoCorto(e){if(e.ctl)return e.k==='ok'?'Revisado':'Pendiente';return e.manual?'Cerrada':e.k==='ok'?'Completa':e.k==='warn'?((e.t.match(/\((\d+\/\d+)\)/)||[])[1]||'En revisión'):'Sin iniciar';}
 function mesTablero(mes){return MESES_ES[+mes.slice(5,7)-1]+' de '+mes.slice(0,4);}
 function sumarMes(mes,d){const y=+mes.slice(0,4),m=+mes.slice(5,7)-1+d;const f=new Date(y,m,1);return f.getFullYear()+'-'+String(f.getMonth()+1).padStart(2,'0');}
 function resumenTablero(c,cals,mes,hoy,imp){
@@ -14696,7 +14720,7 @@ function tabChecklist(c){
 /* ---- Carpeta de trabajo (opcional): la última versión de cada check list se guarda también en una carpeta que la persona elige (Chrome y Edge).
    El archivo va del navegador a su carpeta; no pasa por ningún servidor. Se reemplaza la versión anterior del mismo cliente y período (mismo nombre de archivo).
    Junto al Excel queda un registro liviano (fecha, resultado de las revisiones y checklist), sin datos de los terceros del cliente. La carpeta se recuerda en el navegador (IndexedDB). ---- */
-const APP_ENTREGA='fase4b-entrega85';
+const APP_ENTREGA='fase4b-entrega86';
 const carpetaSoportada=()=>typeof window.showDirectoryPicker==='function'&&!!window.indexedDB;
 function idbCarpeta(modo,valor){const llave=cuentaFirma()?'carpeta:'+cuentaFirma().firma_id:'carpeta';return new Promise((res,rej)=>{try{const rq=indexedDB.open('mesa_carpeta',1);rq.onupgradeneeded=()=>rq.result.createObjectStore('h');rq.onerror=()=>rej(rq.error);
   rq.onsuccess=()=>{const db=rq.result,tx=db.transaction('h',modo==='get'?'readonly':'readwrite'),st=tx.objectStore('h'),r=modo==='get'?st.get(llave):modo==='set'?st.put(valor,llave):st.delete(llave);r.onerror=()=>rej(r.error);tx.oncomplete=()=>{db.close();res(modo==='get'?r.result:true);};tx.onerror=()=>rej(tx.error);};}catch(e){rej(e);}});}
@@ -14852,11 +14876,13 @@ const INF_DOCS_OTROS=[['Borrador de la declaración diligenciado en el portal','
 /* El período por defecto de cada impuesto: el mes anterior (retención en la fuente), el bimestre anterior (ReteICA e ICA bimestral) o el año anterior (ICA anual) */
 function infPeriodoPrev(k,periodicidad){const d=new Date(),y=d.getFullYear(),m=d.getMonth()+1;
   if(k==='retefuente')return(m===1?y-1:y)+'-'+String(m===1?12:m-1).padStart(2,'0');
-  if(k==='ica'&&/anual/i.test(periodicidad||''))return String(y-1);
+  if(k==='ica'&&/anual|preferencial/i.test(periodicidad||''))return String(y-1);
+  if(k==='iva'&&/cuatri/i.test(periodicidad||'')){let q=Math.floor((m-1)/4),yq=y;if(q===0){q=3;yq=y-1;}return yq+'-C'+q;}
   let b=Math.floor((m-1)/2),yy=y;if(b===0){b=6;yy=y-1;}return yy+'-B'+b;}
 function infOpcionesPeriodo(k,periodicidad,sel){const d=new Date(),y=d.getFullYear(),m=d.getMonth()+1,out=[];
   if(k==='retefuente'){for(let i=0;i<14;i++){let mm=m-i,yy=y;while(mm<1){mm+=12;yy--;}out.push(yy+'-'+String(mm).padStart(2,'0'));}}
-  else if(k==='ica'&&/anual/i.test(periodicidad||'')){for(let i=0;i<4;i++)out.push(String(y-i));}
+  else if(k==='ica'&&/anual|preferencial/i.test(periodicidad||'')){for(let i=0;i<4;i++)out.push(String(y-i));}
+  else if(k==='iva'&&/cuatri/i.test(periodicidad||'')){let q=Math.floor((m-1)/4)+1,yq=y;for(let i=0;i<7;i++){out.push(yq+'-C'+q);q--;if(q<1){q=3;yq--;}}}
   else{let b=Math.floor((m-1)/2)+1,yy=y;for(let i=0;i<9;i++){out.push(yy+'-B'+b);b--;if(b<1){b=6;yy--;}}}
   if(sel&&!out.includes(sel))out.unshift(sel);return out;}
 function infInicial(c){
@@ -14867,7 +14893,7 @@ function infInicial(c){
   let obs=[];try{obs=obligacionesCliente(c,allCals());}catch(e){}
   const mk=(k,nombre,titulo,periodicidad,imp)=>{const periodo=imp?infPeriodoPrev(k,periodicidad):'';return{k,nombre,titulo,periodicidad,periodo,periodoTxt:'',revisado:k==='retefuente',valor:'',venc:imp?((obs.find(o=>o.imp===imp&&o.id===periodo))||{}).fecha||'':'',decl:null};};
   const o={cid:c.id,fecha:hoyISO(),fechaRev:hoyISO(),pie,modo:'sin',revisoria:false,textoSin:textoSinObservaciones(false),textoEditado:false,
-    imps:[mk('retefuente','Retención en la Fuente','Retención en la fuente','Mensual','retefuente'),mk('iva','IVA','IVA',c.iva==='Sí'?(c.periodicidad||'N/A'):'N/A',null),mk('ica','ICA','ICA',c.icaRegimen||'N/A','ica'),mk('reteica','Retención ICA '+mun,'Retención de ICA',c.agenteReteICA==='Sí'?'Bimestral':'N/A','reteica')],
+    imps:[mk('retefuente','Retención en la Fuente','Retención en la fuente','Mensual','retefuente'),mk('iva','IVA','IVA',c.iva==='Sí'?(c.periodicidad||'N/A'):'N/A','iva'),mk('ica','ICA','ICA',c.icaRegimen||'N/A','ica'),mk('reteica','Retención ICA '+mun,'Retención de ICA',c.agenteReteICA==='Sí'?'Bimestral':'N/A','reteica')],
     docsExcel:INF_DOCS_EXCEL.map(([doc,estado])=>({doc,estado})),docsOtros:INF_DOCS_OTROS.map(([doc,estado])=>({doc,estado})),plan:null,ctlNota:'',autoMarcar:false};
   o.mesInf=S.infMesPend||mesDelPeriodo((o.imps.find(i=>i.revisado)||{}).periodo)||infPeriodoPrev('retefuente');S.infMesPend=null;{const h=informeHecho(c,o.mesInf);o.ctlFecha=h&&h.fecha?h.fecha:hoyISO();o.ctlNota=h?h.nota||'':'';}   // el mes del informe: el del período que se revisa; si ya estaba marcado, su fecha y su nota
   const P=c.informe;   // lo que se fue guardando en el perfil de este cliente: revisoría fiscal, párrafo, documentos recibidos, periodicidades y nombres de sección
@@ -14907,15 +14933,16 @@ function viewInformeCliente(){
   if(!c)return`<div class="panel"><h3>Informes</h3><p class="hint">Elige el cliente para preparar su informe: sus datos (representante legal, contador, etc.) se guardan en su perfil y la próxima vez ya están.</p><div class="inf-cli-sel">${selCli}</div></div>`;
   if(!S.inf||S.inf.cid!==c.id)S.inf=infInicial(c);const I=S.inf;
   const fila=(i,im)=>{
-    const per=im.k==='iva'?`<input type="text" aria-label="Período del IVA" data-inf="imps.${i}.periodoTxt" value="${esc(im.periodoTxt)}" placeholder="Ej.: Enero - Abril 2026">`:`<select aria-label="Período de ${esc(im.nombre)}" data-inf="imps.${i}.periodo" data-rr="1">${infOpcionesPeriodo(im.k,im.periodicidad,im.periodo).map(p=>`<option value="${esc(p)}" ${p===im.periodo?'selected':''}>${esc(periodoLargoES(p))}</option>`).join('')}</select>`;
+    const per=`<select aria-label="Período de ${esc(im.nombre)}" data-inf="imps.${i}.periodo" data-rr="1">${infOpcionesPeriodo(im.k,im.periodicidad,im.periodo).map(p=>`<option value="${esc(p)}" ${p===im.periodo?'selected':''}>${esc(periodoLargoES(p))}</option>`).join('')}</select>`;
     const aceptaXls=im.k==='reteica',d=im.decl;
     const decl=im.k==='iva'?'<small class="hint">El valor del IVA se escribe a mano.</small>':`<label class="btn ghost file inf-sube"><span>${d&&d.ok?'Cambiar la declaración':'Cargar declaración'}</span><input type="file" aria-label="Declaración de ${esc(im.nombre)}" data-idecl="${i}" accept=".pdf${aceptaXls?',.xlsx,.xlsm,.xls':''}"></label>${d?`<span class="inf-chip ${d.ok?'ok':'mal'}">${esc(d.msg)}</span>`:'<small class="hint">PDF de la declaración (con texto): se lee el valor a pagar.</small>'}`;
+    const strip=esImpControl(im.k)&&!/^(N\/A|No presenta|No)$/i.test(im.periodicidad||'')&&im.periodo?(()=>{const e=estadoRevision(c,periodoKey(im.k,im.periodo),im.k);return`<div class="inf-ctl-mini"><span class="inf-chip ${e.k==='ok'?'ok':'mal'}" role="status">Control: ${esc(e.t)}</span><button class="btn ${e.k==='ok'?'ghost':''}" type="button" data-a="ctlrev" data-id="${esc(c.id)}" data-imp="${esc(im.k)}" data-p="${esc(im.periodo)}">${e.k==='ok'?'Reabrir':'Marcar revisado'}</button></div>`;})():'';   // IVA e ICA: la app no los revisa; aquí se marca el período como revisado o pendiente
     return`<div class="inf-g inf-fila ${im.revisado?'on':'off'}" role="row"><label class="inf-chk"><input type="checkbox" data-inf="imps.${i}.revisado" ${im.revisado?'checked':''} data-rr="1" aria-label="${esc(im.nombre)} revisado"><span>${esc(im.nombre)}</span></label>
       <div data-label="Periodicidad"><input type="text" aria-label="Periodicidad de ${esc(im.nombre)}" data-inf="imps.${i}.periodicidad" value="${esc(im.periodicidad)}"></div>
       <div data-label="Período">${per}</div>
       <div data-label="Vence"><input type="date" aria-label="Vencimiento de ${esc(im.nombre)}" data-inf="imps.${i}.venc" value="${esc(im.venc)}"></div>
       <div data-label="Valor por pagar"><div class="inf-monto"><span aria-hidden="true">$</span><input type="text" inputmode="numeric" aria-label="Valor por pagar de ${esc(im.nombre)}" data-inf="imps.${i}.valor" data-monto="1" value="${esc(infFmtMonto(im.valor))}" placeholder="0"></div></div>
-      <div class="inf-decl" data-label="Declaración (PDF)">${decl}</div></div>`;};
+      <div class="inf-decl" data-label="Declaración (PDF)">${decl}${strip}</div></div>`;};
   const docs=(t,k,l)=>`<h4 class="inf-sub">${t}</h4>${l.map((d,j)=>`<div class="inf-doc"><span>${esc(d.doc)}</span><input type="text" aria-label="Estado: ${esc(d.doc)}" data-inf="${k}.${j}.estado" value="${esc(d.estado)}"></div>`).join('')}`;
   const secsRev=I.imps.filter(i=>i.revisado).map(i=>({titulo:String(i.titulo||i.nombre).trim(),clave:i.nombre})),destino=h=>{if(!secsRev.length)return'';const d=destinoHallazgo(h,secsRev);return d.coincide?`<small class="hint" style="display:block;margin:2px 0 0 24px">Va en «${esc(secsRev[d.k].titulo)}»</small>`:`<small class="inf-mal" style="display:block;margin:2px 0 0 24px">Su impuesto («${esc(h.impuesto)}») no coincide con ninguno de los marcados: irá a «${esc(secsRev[0].titulo)}». Desmárcala o corrige el nombre en la planilla.</small>`;};
   const M=I.imp,impHtml=!M?'':M.busy?`<p class="hint">Leyendo «${esc(M.archivo)}»…</p>`:`<div class="inf-imp ${M.ok?'ok':'mal'}" role="status"><b>«${esc(M.archivo)}»</b> · ${esc(M.msg)}${M.ok&&M.personas?`<div class="inf-imp-l">${M.personas.map((p,i)=>`<label class="inf-imp-p"><input type="checkbox" data-inf="imp.personas.${i}.incluir" ${p.incluir?'checked':''}><span>${esc(p.nombre)}${p.cargo?' – '+esc(p.cargo):''}</span></label>`).join('')}</div><div class="row" style="gap:8px;margin-top:8px"><button class="btn" type="button" data-ia="imp-reemplazar">${(c.atencion||[]).length?'Reemplazar las actuales':'Guardar en el perfil'}</button>${(c.atencion||[]).length?'<button class="btn ghost" type="button" data-ia="imp-agregar">Agregar a las actuales</button>':''}<button class="btn ghost" type="button" data-ia="imp-descartar">Descartar</button></div>`:`<div class="row" style="gap:8px;margin-top:8px">${M.otro?`<button class="btn" type="button" data-ia="imp-otro">Abrir ${esc(M.otro.razon||'ese cliente')}</button>`:''}<button class="btn ghost" type="button" data-ia="imp-descartar">Cerrar</button></div>`}</div>`;
@@ -14996,7 +15023,7 @@ function infConstruir(){
     const rep=repartirHallazgos(I.plan.rows.filter(h=>h.incluir),secs.map(s=>({titulo:s.titulo,clave:s.clave})));
     secs.forEach((s,k)=>{s.hallazgos=rep[k].map(h=>({titulo:h.titulo,texto:h.texto,riesgo:h.riesgo,recomendacion:h.recomendacion,normatividad:h.normatividad,ref:h.ref,respuesta:h.comentarios,imgs:h.imgs||[]}));});}
   return{inf:armarInforme({ciudad:String(c.municipio||'Bogotá D.C.'),fecha:I.fecha||hoyISO(),cliente:{razon:c.razon,nit:c.nit},atn:(c.atencion||[]).filter(p=>p&&String(p.nombre||'').trim()).map(p=>String(p.nombre).trim()+(String(p.cargo||'').trim()?' – '+String(p.cargo).trim():'')),pie:I.pie,vencimientos:rev.map(i=>({texto:tit(i),fecha:i.venc})).filter(v=>v.fecha),fechaRevision:I.fechaRev||hoyISO(),
-    impuestos:I.imps.map(i=>({nombre:i.nombre,periodicidad:i.periodicidad,periodo:i.k==='iva'?(i.periodoTxt||'N/A'):periodoLargoES(i.periodo),revisado:!!i.revisado})),docsExcel:I.docsExcel,docsOtros:I.docsOtros,secciones:secs,
+    impuestos:I.imps.map(i=>({nombre:i.nombre,periodicidad:i.periodicidad,periodo:periodoLargoES(i.periodo),revisado:!!i.revisado})),docsExcel:I.docsExcel,docsOtros:I.docsOtros,secciones:secs,
     porPagar:rev.map(i=>({concepto:tit(i),valor:String(i.valor).replace(/[^\d-]/g,'')})).filter(x=>x.valor!==''&&!isNaN(+x.valor))})};}
 async function infGenerar(){
   const r=infConstruir();if(r.err){toast(r.err);return;}const I=S.inf,c=cur();
@@ -15119,7 +15146,7 @@ document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;const c=cur();
   if(!['save','delask','delok','delno','delpaso2','addrule','delrule','resetrules','ocultarresp','descartarperfil','irperfil','uprule','downrule'].includes(a))autoguardarPerfil();
   if(!['delask','delok','delno','delpaso2','export'].includes(a))limpiarDel();
-  if(a==='imp'){collectClient();S.view='cliente';S.tabs[S.imp]=S.tab;S.imp=b.dataset.t;S.tab=S.tabs[S.imp]||(S.imp==='retefuente'||S.imp==='reteica'||S.imp==='ica'?'archivos':'checklist');render();}
+  if(a==='imp'){collectClient();S.view='cliente';S.tabs[S.imp]=S.tab;S.imp=b.dataset.t;S.tab=S.tabs[S.imp]||(esImpControl(S.imp)?'control':S.imp==='retefuente'||S.imp==='reteica'||S.imp==='ica'?'archivos':'checklist');render();}
   else if(a==='ocultarresp'){S.respOculto=true;render();}
   else if(a==='descartarperfil'){await descartarCambiosPerfil();}
   else if(a==='irperfil'){S.tab='cliente';S.view='cliente';render();}
@@ -15138,6 +15165,7 @@ document.addEventListener('click',async e=>{
     const n=normaCargada();n.uvt=n.uvt.filter(x=>+x.anio!==anio);n.uvt.push({anio,valor,archivo:P.archivo||'escrita a mano',cargado:hoyISO()});normaGuardar(n);S.normaPrev=null;toast(mt('NOR-UVT-004',{anio,valor:fm(valor)}));render();}
   else if(a==='home'||a==='homeq'){collectClient();if(borradoresConDatos([]).length&&!await confirmarDescarte([]))return;S.clients=S.clients.filter(x=>!x._new);if(!cur())S.id=null;if(a==='homeq'){hs().q=S.filtro||'';S.filtro='';}S.view='home';render();}
   else if(a==='cerrarrev'){const c=cur();if(!c)return;const key=pkeyAct();if(!await confirmarCierre([{etq:etiquetaPeriodoAct(c),est:estadoRevision(c,key,S.imp).t}]))return;cerrarRevision(c,key);await persist(c);toast(mt('CIE-HEC-001'));render();}
+  else if(a==='ctlrev'){const c=S.clients.find(x=>x.id===b.dataset.id);if(!c||c._new)return;const key=periodoKey(b.dataset.imp,b.dataset.p);if(cierreManual(c,key))reabrirRevision(c,key);else cerrarRevision(c,key);await persist(c);render();}   // IVA e ICA: marcar el período como revisado o dejarlo pendiente
   else if(a==='reabrir'){const c=cur();if(!c)return;reabrirRevision(c,pkeyAct());await persist(c);toast(mt('CIE-REA-001'));render();}
   else if(a==='cerrarh'){const c=S.clients.find(x=>x.id===b.dataset.id);if(!c)return;const h=hs(),r=resumenTablero(c,allCals(),h.mes,hoyISO(),h.imp),pend=r.obs.filter(x=>x.est.k!=='ok');if(!pend.length)return;
     if(!await confirmarCierre(pend.map(x=>({etq:IMP_NOMBRE[x.o.imp]+' · '+x.o.txt,est:x.est.t}))))return;pend.forEach(x=>cerrarRevision(c,periodoKey(x.o.imp,x.o.id)));await persist(c);toast(mt('CIE-HEC-001'));render();}
@@ -15150,7 +15178,7 @@ document.addEventListener('click',async e=>{
   else if(a==='hmodo'){const h=hs();h.modo=b.dataset.m==='matriz'?'matriz':'tarjetas';guardarPrefsTablero();render();}
   else if(a==='hreset'){const h=hs();h.q='';h.estado='todos';h.imp='todos';h.enc='todos';render();}
   else if(a==='pendver'){S.pendVer=b.dataset.v==='rev'||b.dataset.v==='todas'?b.dataset.v:'pend';render();}
-  else if(a==='openp'){S.view='cliente';S.id=b.dataset.id;S.imp=b.dataset.imp||'retefuente';if(S.imp==='retefuente'){S.period=b.dataset.p;S.tab='archivos';}else{S.per[S.imp]=b.dataset.p;S.tab=(S.imp==='reteica'||S.imp==='ica')?'archivos':'checklist';}S.data={};S.results=null;resetRica();resetIca();restoreForm(cur()&&cur().periods[S.period]);render();}
+  else if(a==='openp'){S.view='cliente';S.id=b.dataset.id;S.imp=b.dataset.imp||'retefuente';if(S.imp==='retefuente'){S.period=b.dataset.p;S.tab='archivos';}else{S.per[S.imp]=b.dataset.p;S.tab=esImpControl(S.imp)?'control':(S.imp==='reteica'||S.imp==='ica')?'archivos':'checklist';}S.data={};S.results=null;resetRica();resetIca();restoreForm(cur()&&cur().periods[S.period]);render();}
   else if(a==='calsave'){const p=S.calPrev;if(p&&p.cal){const ex=calsLoaded().filter(x=>calKey(x)!==calKey(p.cal));ex.push({entidad:p.cal.entidad||'DIAN',municipio:p.cal.municipio,anio:p.cal.anio,fuente:p.nombre,bloques:p.cal.bloques,avisos:[],cargado:new Date().toISOString()});try{localStorage.setItem(CAL_LS,JSON.stringify(ex));toast('Calendario '+(p.cal.entidad||'DIAN')+' '+p.cal.anio+' guardado en este navegador.');}catch(e){toast('No pude guardar el calendario.');}S.calPrev=null;render();}}
   else if(a==='caldesc'){S.calPrev=null;render();}
   else if(a==='new'){collectClient();if(borradoresConDatos(c?[c.id]:[]).length&&!await confirmarDescarte(c?[c.id]:[]))return;S.view='cliente';S.clients=S.clients.filter(x=>!x._new||x===c);const n=newClient();S.clients.push(n);S.id=n.id;S.tab='cliente';S.data={};S.results=null;resetRica();resetIca();resetForm();render();}
