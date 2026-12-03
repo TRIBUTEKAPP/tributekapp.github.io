@@ -610,6 +610,21 @@ table.pend tr.pend-ok{opacity:.78}
 .ctl-bar input[type=search]{font:inherit;padding:9px 12px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface);color:var(--ink);box-sizing:border-box;min-height:42px}.ctl-bar select{min-height:42px}
 .ctl-obl.ok{border-left:4px solid var(--ok)}.pend-acc{display:flex;gap:8px;flex-wrap:wrap}tr.sel td{background:var(--soft)}
 .inf-ctl-mini{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.inf-ctl-mini .btn{padding:6px 12px;font-size:13px}
+/* Prueba de impuestos (entrega 88) */
+.pr-barra{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:12px 0}.pr-barra label{margin:0;font-weight:600}.pr-barra select{width:auto}
+.pr-scroll{overflow-x:auto;max-width:100%;border:1px solid var(--line,#d9dee7);border-radius:10px}
+.pr-tabla{border-collapse:collapse;width:100%;min-width:760px;font-size:13px}.pr-tabla th,.pr-tabla td{padding:6px 8px;border-bottom:1px solid var(--line,#e3e7ee);text-align:center;white-space:nowrap}
+.pr-tabla tbody th{text-align:left;font-weight:600;position:sticky;left:0;background:var(--surface,#fff);min-width:190px}.pr-tabla td.n{text-align:right;font-variant-numeric:tabular-nums}.pr-tabla td.tot{font-weight:700}
+.pr-tabla td.sel,.pr-tabla th.sel{background:var(--soft,#eef3fb)}
+.pr-col{border:1px solid var(--accent);background:var(--surface,#fff);color:var(--accent);border-radius:999px;padding:4px 10px;font:inherit;font-weight:600;cursor:pointer;min-height:30px}.pr-col.ok{background:var(--accent);color:var(--accent-ink,#fff)}
+.pr-ok{color:var(--ok)}.pr-mal{color:var(--warn);font-weight:600}
+.pr-alertas,.pr-cuadres{margin:10px 0;padding-left:20px;font-size:13px;line-height:1.5}.pr-cuadres{list-style:none;padding-left:0}
+.pr-acciones{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:12px 0}.pr-chk{display:inline-flex;gap:6px;align-items:center;font-size:13px}
+.pr-campos{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px 14px;margin:12px 0}.pr-campos label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600}.pr-ancho{grid-column:1/-1}
+.pr-det{margin:10px 0}.pr-det summary{cursor:pointer;font-weight:600;padding:6px 0}
+.pr-grid{border-collapse:collapse;width:100%;font-size:12.5px;margin:8px 0}.pr-grid th,.pr-grid td{padding:4px 6px;border-bottom:1px solid var(--line,#e3e7ee)}.pr-grid thead th{text-align:center;font-weight:600}.pr-grid tbody th{text-align:left;font-weight:500;min-width:220px}
+.pr-n{width:130px;text-align:right;font-variant-numeric:tabular-nums;padding:5px 7px}.pr-na{text-align:center;color:var(--muted)}
+@media (max-width:700px){.pr-n{width:104px}.pr-barra{gap:8px}}
 
 </style>
 </head>
@@ -1467,6 +1482,7 @@ function msg(codigo, vars) {
    27 · Cuentas de retención distintas de las estándar (por cliente)
    28 · Control de informes realizados (por cliente y mes)
    29 · IVA e ICA: solo control (la app revisa únicamente retenciones)
+   30 · Prueba de impuestos: histórico de declaraciones por cliente
 */
 /* ===== Motor de validación (funciones puras) ===== */
 /* ########## SECCIÓN 1 · Conceptos, cuentas por defecto y utilidades de números y texto ########## */
@@ -2014,7 +2030,7 @@ function parseModuloCxp(rows){
     if(!/^[REA]$/.test(tip)){omitidas++;continue;}
     const val=num(r[c.val]),bas=num(r[c.bas]);if(val==null)continue;
     const con=tx(r[c.con]).toUpperCase(),pro=tx(r[c.pro]),cta12=SALUD_CONCEPTOS[con],cta=cta12?(ctaSaludAEstandar(cta12)||''):'',pre=tx(r[c.pre]),fac=tx(r[c.fac]);
-    out.push({fecha:_ymd(r[c.fec]),doc:String(tx(r[c.doc])).replace(/^0+(?=\d)/,''),docFactura:(pre&&fac?pre+' '+fac:pre+fac).trim(),cta,ctaOrig:cta12,nom:con?('CxP '+con):'',ter:/^\d+$/.test(pro)?pro:pro.toUpperCase(),terRaw:pro,terN:c.nom>=0?tx(r[c.nom]):'',desc:'',cc:'',deb:0,cre:val,base:bas!=null&&bas!==0?bas:null,ret:val,concepto:con,tipoCxp:tip,fuente:c.fue>=0?tx(r[c.fue]):'',anio:c.ano>=0?tx(r[c.ano]):'',mes:c.mes>=0?tx(r[c.mes]):''});}
+    out.push({fecha:_ymd(typeof r[c.fec]==='number'?Math.round(r[c.fec]):r[c.fec]),doc:String(tx(r[c.doc])).replace(/^0+(?=\d)/,''),docFactura:(pre&&fac?pre+' '+fac:pre+fac).trim(),cta,ctaOrig:cta12,nom:con?('CxP '+con):'',ter:/^\d+$/.test(pro)?pro:pro.toUpperCase(),terRaw:pro,terN:c.nom>=0?tx(r[c.nom]):'',desc:'',cc:'',deb:0,cre:val,base:bas!=null&&bas!==0?bas:null,ret:val,concepto:con,tipoCxp:tip,fuente:c.fue>=0?tx(r[c.fue]):'',anio:c.ano>=0?tx(r[c.ano]):'',mes:c.mes>=0?tx(r[c.mes]):''});}
   if(!out.length)return{err:'No encontré retenciones (tipos R, E o A) en el módulo de cuentas por pagar.'};
   return{rows:out,hasBase:true,moduloCxp:true,omitidas,formato:'módulo de cuentas por pagar del software de salud (base real, fecha y factura de cada retención; se une con el movimiento)'};
 }
@@ -12209,6 +12225,145 @@ function controlInformes(clientes,mes,filtro,q){
 const IMPS_CONTROL=['iva','ica'];
 function esImpControl(imp){return IMPS_CONTROL.includes(imp);}
 
+/* ########## SECCIÓN 30 · Prueba de impuestos: histórico de declaraciones por cliente ########## */
+/* Guarda solo cifras (casillas del 350 por mes y del 131 por bimestre), no el PDF ni terceros. Se llena con la declaración presentada, el borrador, la prueba de impuestos en Excel o a mano. */
+const PRUEBA_IMPS={retefuente:{nombre:'Retención en la fuente',form:'350'},reteica:{nombre:'Retención de ICA',form:'131'}};
+const PRUEBA_ORIGEN={borrador:'Borrador',presentada:'Declaración presentada',excel:'Prueba de impuestos (Excel)',manual:'Digitado a mano',revision:'Tomado de la revisión'};
+/* Casillas del 350 que suman la retención de renta: conceptos 42–54, exterior 57–58, autorretenciones 68–76 (jurídicas) y 121–128 (naturales), naturales 93–108 y exterior 111–112 */
+const PRUEBA_RET350=(()=>{const a=[];for(let k=42;k<=54;k++)a.push(k);a.push(57,58);for(let k=68;k<=76;k++)a.push(k);for(let k=93;k<=108;k++)a.push(k);a.push(111,112);for(let k=121;k<=128;k++)a.push(k);return a;})();
+function pruebaPerValido(imp,per){const s=String(per||'');return imp==='retefuente'?/^\d{4}-(0[1-9]|1[0-2])$/.test(s):imp==='reteica'?/^\d{4}-B[1-6]$/.test(s):false;}
+function pruebaPeriodos(imp,anio){const y=+anio;if(!(y>=2000&&y<=2100))return[];const o=[];if(imp==='retefuente')for(let m=1;m<=12;m++)o.push(y+'-'+String(m).padStart(2,'0'));else if(imp==='reteica')for(let b=1;b<=6;b++)o.push(y+'-B'+b);return o;}
+function pruebaLimpiarCas(imp,cas){const o={};if(!cas||typeof cas!=='object')return o;
+  for(const k of Object.keys(cas)){const v=cas[k];if(v===null||v===undefined||v==='')continue;const n=_pNum(v);if(!Number.isFinite(n)||Math.abs(n)>1e13)continue;
+    if(imp==='retefuente'){const c=+k;if(Number.isInteger(c)&&c>=29&&c<=138)o[c]=Math.round(n);}else if(imp==='reteica'&&F131.includes(k))o[k]=Math.round(n);}
+  return o;}
+/* Monto escrito a la colombiana: «1.234.567», «1.234,5», «1234» o un número; lo que no es un monto da NaN */
+function _pNum(v){if(typeof v==='number')return v;let t=String(v==null?'':v).trim().replace(/[\s$]/g,'');if(!t)return NaN;const neg=/^-/.test(t);t=t.replace(/^-/,'');
+  if(/^\d{1,3}([.,]\d{3})+$/.test(t))t=t.replace(/[.,]/g,'');else if(/^\d+,\d+$/.test(t))t=t.replace(',','.');else if(!/^\d+(\.\d+)?$/.test(t))return NaN;return(neg?-1:1)*Number(t);}
+const _pIso=s=>/^\d{4}-\d{2}-\d{2}$/.test(String(s||''))?String(s):'';
+const _pForm=s=>{const d=String(s==null?'':s).replace(/\D/g,'');return d.length>=6&&d.length<=22?d:'';};
+function pruebaRegistro(c,imp,per){const p=c&&c.prueba&&typeof c.prueba==='object'?c.prueba[imp]:null;const r=p&&typeof p==='object'?p[per]:null;return r&&r.cas&&Object.keys(r.cas).length?r:null;}
+/* d: {cas, nform, fechaPres, fechaPago, nrecibo, pagado, origen, nota, archivo, hoy}. Lo que no viene en d se conserva del registro anterior (así el pago se agrega después). */
+function pruebaGuardar(c,imp,per,d){
+  if(!c||!PRUEBA_IMPS[imp])return{err:'Impuesto no válido.'};if(!pruebaPerValido(imp,per))return{err:'Período no válido.'};
+  d=d||{};if(!c.prueba||typeof c.prueba!=='object'||Array.isArray(c.prueba))c.prueba={};if(!c.prueba[imp]||typeof c.prueba[imp]!=='object'||Array.isArray(c.prueba[imp]))c.prueba[imp]={};
+  const ant=c.prueba[imp][per]||{},cas=d.cas!==undefined?pruebaLimpiarCas(imp,d.cas):(ant.cas||{});
+  if(!Object.keys(cas).length)return{err:'No hay casillas para guardar.'};
+  const pg=d.pagado===undefined?ant.pagado:(d.pagado===null||d.pagado===''?null:Math.round(_pNum(d.pagado)));
+  c.prueba[imp][per]={cas,nform:d.nform!==undefined?_pForm(d.nform):(ant.nform||''),fechaPres:d.fechaPres!==undefined?_pIso(d.fechaPres):(ant.fechaPres||''),fechaPago:d.fechaPago!==undefined?_pIso(d.fechaPago):(ant.fechaPago||''),
+    nrecibo:d.nrecibo!==undefined?_pForm(d.nrecibo):(ant.nrecibo||''),pagado:Number.isFinite(pg)?pg:null,origen:PRUEBA_ORIGEN[d.origen]?d.origen:(ant.origen||'manual'),
+    nota:d.nota!==undefined?String(d.nota||'').trim().slice(0,500):(ant.nota||''),archivo:d.archivo!==undefined?String(d.archivo||'').slice(0,120):(ant.archivo||''),guardado:_pIso(d.hoy)||ant.guardado||''};
+  return{ok:true,registro:c.prueba[imp][per]};}
+function pruebaBorrar(c,imp,per){if(c&&c.prueba&&c.prueba[imp]&&c.prueba[imp][per]){delete c.prueba[imp][per];return true;}return false;}
+function pruebaBorrarTodo(c){if(c&&c.prueba&&typeof c.prueba==='object'&&Object.keys(c.prueba).length){c.prueba={};return true;}return false;}
+/* Cuadres aritméticos de la propia declaración */
+function pruebaCuadres(imp,cas,tol){
+  const t=tol==null?1000:tol,g=k=>+((cas||{})[k])||0,h=k=>(cas||{})[k]!=null,out=[];
+  const fila=(id,txt,esp,hall)=>out.push({id,txt,esperado:esp,declarado:hall,ok:Math.abs(esp-hall)<=t});
+  if(imp==='retefuente'){
+    if(h(130)){const s=PRUEBA_RET350.reduce((a,k)=>a+g(k),0)-g(129);fila('c130','Casilla 130 = suma de las retenciones de renta − casilla 129',s,g(130));}
+    if(h(134)){fila('c134','Casilla 134 = 131 + 132 − 133',g(131)+g(132)-g(133),g(134));}
+    if(h(136)){const b=h(130)?g(130):PRUEBA_RET350.reduce((a,k)=>a+g(k),0)-g(129);fila('c136','Casilla 136 = 130 + 134 + 135',b+g(134)+g(135),g(136));}
+    if(h(138)&&h(136))fila('c138','Casilla 138 = 136 + 137',g(136)+g(137),g(138));}
+  else{
+    if(h('BH')&&h('RP'))fila('bh','BH = RP − DR',g('RP')-g('DR'),g('BH'));
+    if(h('HA')&&h('BH'))fila('ha','HA = BH + VS',g('BH')+g('VS'),g('HA'));
+    if(h('TP')&&(h('VP')||h('HA')))fila('tp','TP = VP + IM',(h('VP')?g('VP'):g('HA'))+g('IM'),g('TP'));}
+  return out;}
+/* Lo que la declaración dice que se debe pagar (casilla 138 del 350; TP del 131) y lo que retuvo en total (136; RP o BH) */
+function pruebaTotales(imp,cas){const g=k=>(cas||{})[k];
+  if(imp==='retefuente'){const a=g(138)!=null?g(138):g(136);return{pagar:a==null?null:a,retenido:g(136)!=null?g(136):(g(130)!=null?g(130):null),renta:g(130)==null?null:g(130),iva:g(134)==null?null:g(134)};}
+  const a=g('TP')!=null?g('TP'):(g('VP')!=null?g('VP'):g('HA'));return{pagar:a==null?null:a,retenido:g('RP')!=null?g('RP'):(g('BH')!=null?g('BH'):null),base:g('BR')==null?null:g('BR')};}
+/* Matriz del año: un renglón por período con totales, cuadres, fechas contra el vencimiento y alertas. opc: {venc:{período:'AAAA-MM-DD'}, tol, umbral (variación frente al promedio, 0.3 por defecto)} */
+function pruebaAnalisis(c,imp,anio,opc){
+  opc=opc||{};const tol=opc.tol==null?1000:opc.tol,umb=opc.umbral==null?0.3:opc.umbral,venc=opc.venc||{};
+  const pers=pruebaPeriodos(imp,anio),filas=pers.map(per=>{const reg=pruebaRegistro(c,imp,per);return{per,etiqueta:periodoCortoES(per),reg,tot:reg?pruebaTotales(imp,reg.cas):null,vence:venc[per]||'',alertas:[],cuadres:reg?pruebaCuadres(imp,reg.cas,tol):[]};});
+  const con=filas.filter(f=>f.reg);
+  for(const f of con){
+    for(const q of f.cuadres)if(!q.ok)f.alertas.push({k:'cuadre',t:q.txt+': debía dar $'+_fmP(q.esperado)+' y la declaración trae $'+_fmP(q.declarado)+'.'});
+    const r=f.reg;
+    if(f.vence&&r.fechaPres){const d=diasEntre(f.vence,r.fechaPres);f.diasPres=d;if(d>0)f.alertas.push({k:'tarde',t:'Presentada '+d+(d===1?' día':' días')+' después del vencimiento ('+f.vence+').'});}
+    if(f.vence&&r.fechaPago){const d=diasEntre(f.vence,r.fechaPago);f.diasPago=d;if(d>0)f.alertas.push({k:'tarde',t:'Pagada '+d+(d===1?' día':' días')+' después del vencimiento ('+f.vence+').'});}
+    if(r.pagado!=null&&f.tot&&f.tot.pagar!=null&&Math.abs(r.pagado-f.tot.pagar)>tol)f.alertas.push({k:'pago',t:'Lo pagado ($'+_fmP(r.pagado)+') no coincide con el total de la declaración ($'+_fmP(f.tot.pagar)+').'});
+  }
+  for(const f of con){const v=f.tot&&f.tot.retenido;if(v==null)continue;const otros=con.filter(x=>x!==f&&x.tot&&x.tot.retenido!=null&&x.tot.retenido>0).map(x=>x.tot.retenido);
+    if(otros.length>=2){const m=otros.reduce((a,b)=>a+b,0)/otros.length;if(m>0){const dv=(v-m)/m;f.variacion=dv;if(Math.abs(dv)>umb)f.alertas.push({k:'variacion',t:'La retención total ('+(dv>0?'+':'')+Math.round(dv*100)+'%) se sale del promedio de los otros períodos ($'+_fmP(Math.round(m))+').'});}}}
+  return{imp,anio:+anio,filas,con:con.length,sin:filas.length-con.length,alertas:con.reduce((a,f)=>a+f.alertas.length,0)};}
+function _fmP(n){return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g,'.');}
+/* Metadatos del PDF del 350 a partir de sus líneas de texto: año, período y número del formulario */
+function meta350Lineas(L){
+  const t=(Array.isArray(L)?L:[]).map(x=>String(x==null?'':x).replace(/\s+/g,' ').trim()).filter(Boolean),o={};
+  const nf=t.map(l=>l.match(/N[uú]mero de formulario\s+(\d{10,16})/i)).find(Boolean);if(nf)o.nform=nf[1];
+  const la=t.find(l=>/\bA[ñn]o\b/i.test(l)&&/(?:\d\s?){4}/.test(l));
+  if(la){const m=la.match(/A[ñn]o\s+((?:\d\s?){4})\s*((?:\d\s?){1,2})?/i);if(m){const y=m[1].replace(/\s/g,''),pe=(m[2]||'').replace(/\s/g,'');if(/^20\d\d$/.test(y))o.anio=+y;if(/^(0?[1-9]|1[0-2])$/.test(pe))o.mes=+pe;}}
+  if(!o.mes){const lp=t.find(l=>/^3\.\s*Per[ií]odo\s+\d/i.test(l));if(lp){const p=lp.replace(/^3\.\s*Per[ií]odo\s+/i,'').replace(/\s/g,'');if(/^(0?[1-9]|1[0-2])$/.test(p))o.mes=+p;}}
+  return o;}
+/* NIT del declarante en el PDF del 350: una línea de dígitos sueltos («8 6 0 0 0 1 6 0 5 0» = NIT + DV) */
+function nit350Lineas(L){for(const l of (Array.isArray(L)?L:[])){const t=String(l==null?'':l).replace(/\s+/g,' ').trim();if(/^(?:\d ){8,10}\d$/.test(t))return t.replace(/ /g,'');}return '';}
+/* ¿El NIT leído (con o sin dígito de verificación) es el del cliente? */
+function pruebaNitCoincide(nit,c){const a=String(nit==null?'':nit).replace(/\D/g,''),b=nitBase(c&&c.nit);if(!a||!b)return null;return a===b||a.slice(0,-1)===b||a===b.slice(0,-1);}
+/* Número del formulario 131 (ReteICA de Bogotá): va debajo del rótulo «Formulario No.» */
+function meta131Lineas(L){const t=(Array.isArray(L)?L:[]).map(x=>String(x==null?'':x).replace(/\s+/g,' ').trim()).filter(Boolean);
+  for(let i=0;i<t.length;i++){const m=t[i].match(/Formulario No\.?\s*(\d{12,22})?$/i);if(!m)continue;if(m[1])return{nform:m[1]};const n=(t[i+1]||'').match(/(?:^|\s)(\d{12,22})$/);if(n)return{nform:n[1]};}
+  return{};}
+/* Prueba de impuestos en Excel (hoja «Datos Formularios»): 350 por mes (columnas 1 a 12, casilla en el renglón) y retención de ICA por bimestre. */
+function parsePruebaExcel(hojas,anioHint){
+  const num=v=>{if(typeof v==='number'&&isFinite(v))return v;if(typeof v==='string'&&/^-?\d+(\.\d+)?$/.test(v.trim()))return Number(v);return null;};
+  const txt=r=>r.map(x=>typeof x==='string'?x:'').join(' ').toUpperCase();
+  for(const rows of (Array.isArray(hojas)?hojas:[])){
+    if(!Array.isArray(rows)||rows.length<20)continue;
+    let h=-1,col0=-1;
+    for(let i=0;i<Math.min(rows.length,60)&&h<0;i++){const r=rows[i];for(let j=0;j+5<r.length;j++){let ok=true;for(let k=0;k<6;k++)if(num(r[j+k])!==k+1||(typeof r[j+k]==='string'&&false)){ok=false;break;}if(ok){h=i;col0=j;break;}}}
+    if(h<0)continue;
+    const sinTilde=t=>String(t).normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toUpperCase();
+    let iT=-1;for(let i=h+1;i<rows.length&&iT<0;i++)for(let j=0;j<col0;j++)if(typeof rows[i][j]==='string'&&sinTilde(rows[i][j])==='RETENCION DE ICA'){iT=i;break;}   // el título del bloque (la celda dice solo eso; «FECHA DE VENCIMIENTO RETENCION DE ICA» no cuenta)
+    let fin=iT>=0?iT:rows.length;for(let i=h+1;i<fin;i++)if(/IMPUESTO A LAS VENTAS/.test(txt(rows[i]))){fin=i;break;}
+    const meses={};for(let n=1;n<=12;n++)meses[n]={cas:{}};
+    let hay=false;
+    for(let i=h+1;i<fin;i++){const r=rows[i];let cn=null;for(let j=0;j<col0;j++){const v=num(r[j]);if(v!==null&&Number.isInteger(v)&&v>=29&&v<=138)cn=v;}
+      if(cn===null)continue;for(let n=1;n<=12;n++){const v=num(r[col0+n-1]);if(v!==null){meses[n].cas[cn]=Math.round(v);hay=true;}}}
+    if(!hay)continue;
+    const fechaFila=(i,n)=>{const f=fechaFlex(rows[i][col0+n-1]);return f?f.iso:'';};
+    const buscar=(re,desde,hasta)=>{for(let i=desde;i<hasta;i++)if(re.test(txt(rows[i])))return i;return -1;};
+    const iVenc=buscar(/FECHA DE VENCIMIENTO RETEFUENTE/,0,fin),iNum=buscar(/N[UÚ]MERO DEL FORMULARIO PREIMPRESO/,h+1,fin),iPres=buscar(/FECHA DE PRESENTACI[OÓ]N/,h+1,fin);
+    const iRec=buscar(/RECIBO DE PAGO RENTA/,h+1,fin),iIva=iRec>=0?buscar(/RECIBO DE PAGO IVA/,iRec+1,fin):-1,lim=iIva>=0?iIva:fin;
+    const iRNum=iRec>=0?buscar(/N[UÚ]MERO DEL FORMULARIO PREIMPRESO/,iRec+1,lim):-1,iRTot=iRec>=0?buscar(/TOTAL RETENCI[OÓ]N/,iRec+1,lim):-1,iRFec=iRec>=0?buscar(/FECHA DE CANCELACI[OÓ]N/,iRec+1,lim):-1;
+    const iTim=iIva>=0?buscar(/RECIBO DE PAGO TIMBRE/,iIva+1,fin):-1,limIva=iTim>=0?iTim:fin,iVTot=iIva>=0?buscar(/TOTAL RETENCI[OÓ]N/,iIva+1,limIva):-1,iVFec=iIva>=0?buscar(/FECHA DE CANCELACI[OÓ]N/,iIva+1,limIva):-1;   // algunos clientes pagan la renta y el IVA en recibos aparte: el pagado es la suma
+    let anio=null;
+    if(iVenc>=0)for(let n=1;n<=12&&!anio;n++){const f=fechaFila(iVenc,n);if(f)anio=+f.slice(0,4)-(n===12?1:0);}   // el vencimiento de diciembre cae en enero del año siguiente
+    if(!anio&&iPres>=0)for(let n=1;n<=12&&!anio;n++){const f=fechaFila(iPres,n);if(f)anio=+f.slice(0,4);}
+    const ret={},avisos=[];
+    for(let n=1;n<=12;n++){const m=meses[n];const claves=Object.keys(m.cas);if(!claves.length||claves.every(k=>m.cas[k]===0))continue;
+      const o={cas:m.cas};if(iNum>=0){const v=num(rows[iNum][col0+n-1]);if(v!==null&&v<9e15)o.nform=String(Math.round(v));}
+      if(iPres>=0){const f=fechaFila(iPres,n);if(f)o.fechaPres=f;}
+      if(iRNum>=0){const v=num(rows[iRNum][col0+n-1]);if(v!==null&&v<9e15)o.nrecibo=String(Math.round(v));}
+      let pg=0,pgHay=false;const sumaPago=i=>{if(i>=0){const v=num(rows[i][col0+n-1]);if(v!==null&&v>0){pg+=Math.round(v);pgHay=true;}}};sumaPago(iRTot);sumaPago(iVTot);if(pgHay)o.pagado=pg;
+      const fp=[iRFec,iVFec].filter(i=>i>=0).map(i=>fechaFila(i,n)).filter(Boolean).sort();if(fp.length)o.fechaPago=fp[fp.length-1];   // la fecha de pago es la del último recibo
+      ret[n]=o;}
+    // Retención de ICA por bimestre: siglas en la columna de la izquierda (BR, BH, HA, VP, IM, TP…)
+    if(!anio)anio=+anioHint||null;   // el año de la sugerencia solo se usa si la hoja no trae fechas
+    const rica={};
+    if(iT>=0){const iF=buscar(/IMPUESTO AL CONSUMO/,iT+1,rows.length),lm=iF>=0?iF:Math.min(rows.length,iT+30);
+      for(let b=1;b<=6;b++){const cas={};for(let i=iT;i<lm;i++){const r=rows[i];let sg=null;for(let j=0;j<col0;j++)if(typeof r[j]==='string'&&F131.includes(r[j].trim().toUpperCase()))sg=r[j].trim().toUpperCase();
+          if(sg){const v=num(r[col0+b-1]);if(v!==null&&!(sg in cas))cas[sg]=Math.round(v);}}
+        if(Object.keys(cas).length&&!Object.values(cas).every(v=>v===0)){const o={cas};const ln=buscar(/N[UÚ]MERO DE DECLARACI[OÓ]N PREIMPRESO/,iT,lm),lp=buscar(/FECHA DE PRESENTACI[OÓ]N/,iT,lm),lc=buscar(/FECHA DE CANCELACI[OÓ]N/,iT,lm);
+          if(ln>=0){const v=num(rows[ln][col0+b-1]);if(v!==null&&v<9e15)o.nform=String(Math.round(v));else if(typeof rows[ln][col0+b-1]==='string'&&_pForm(rows[ln][col0+b-1]))o.nform=_pForm(rows[ln][col0+b-1]);else if(v!==null)avisos.push('El número de la declaración de ReteICA del bimestre '+b+' viene como número muy largo de Excel y no se puede leer completo: escríbelo a mano si lo necesitas.');}
+          if(lp>=0){const f=fechaFlex(rows[lp][col0+b-1]);if(f)o.fechaPres=f.iso;}
+          if(lc>=0){const f=fechaFlex(rows[lc][col0+b-1]);if(f)o.fechaPago=f.iso;}
+          rica[b]=o;}}}
+    if(!anio)return{err:'Encontré la prueba pero no pude saber el año. Indica el año y vuelve a cargarla.',necesitaAnio:true};
+    let nit='',empresa='';for(const r of rows.slice(0,40)){for(let j=0;j+1<Math.min(r.length,4);j++){const t=typeof r[j]==='string'?r[j].trim().toUpperCase().replace(/:$/,''):'';if(t==='NIT'&&!nit){const d=String(r[j+1]==null?'':r[j+1]).replace(/\D/g,'');if(d.length>=6)nit=d;}if((t==='EMPRESA'||t==='CLIENTE')&&!empresa&&typeof r[j+1]==='string')empresa=r[j+1].trim();}}   // la hoja «Inclusión de datos» u otra con el NIT, para comprobar que es del cliente
+    for(const hh of hojas){if(nit)break;if(!Array.isArray(hh))continue;for(const r of hh.slice(0,40)){const t=typeof r[0]==='string'?r[0].trim().toUpperCase().replace(/:$/,''):'';if(t==='NIT'){const d=String(r[1]==null?'':r[1]).replace(/\D/g,'');if(d.length>=6){nit=d;break;}}}}
+    return{anio,nit,empresa,retefuente:ret,reteica:rica,avisos,meses:Object.keys(ret).length,bimestres:Object.keys(rica).length};}
+  return{err:'No reconocí la prueba de impuestos: busco una hoja con los meses 1 a 12 en columnas y las casillas del formulario 350 en los renglones (como «Datos Formularios»).'};}
+/* Carga lo que leyó parsePruebaExcel en el cliente; no pisa un mes ya guardado salvo que se pida (reemplazar) */
+function pruebaImportarExcel(c,r,hoy,reemplazar){
+  if(!c||!r||r.err)return{err:r&&r.err||'Sin datos.'};const res={nuevos:0,reemplazados:0,omitidos:0,detalle:[]};
+  for(const imp of ['retefuente','reteica'])for(const n of Object.keys(r[imp]||{})){const per=imp==='retefuente'?r.anio+'-'+String(n).padStart(2,'0'):r.anio+'-B'+n,d=r[imp][n],ya=pruebaRegistro(c,imp,per);
+    if(ya&&!reemplazar){res.omitidos++;res.detalle.push(per);continue;}
+    const g=pruebaGuardar(c,imp,per,{cas:d.cas,nform:d.nform||'',fechaPres:d.fechaPres||'',fechaPago:d.fechaPago||'',nrecibo:d.nrecibo||'',pagado:d.pagado==null?null:d.pagado,origen:'excel',hoy});
+    if(g.ok){if(ya)res.reemplazados++;else res.nuevos++;}}
+  return res;}
 
 
 /* ÍNDICE · checklist — Actividades del checklist
@@ -12306,6 +12461,7 @@ function checkMarcables(imp,apl){return checkDe(imp,apl).filter(i=>!i.head);}
     3 · Papel de trabajo genérico (IVA y otros impuestos)
     4 · Papel de trabajo de retención de ICA (131)
     5 · Papel de trabajo de ICA (102)
+    6 · Prueba de impuestos (histórico por cliente)
 */
 /* ===== Papel de trabajo en Excel con el formato del checklist de HB Consultores ===== */
 /* ########## SECCIÓN 1 · Estilos, formatos y utilidades del libro ########## */
@@ -13392,6 +13548,71 @@ function buildPapelIca(ExcelJS,d){
   wb.worksheets.forEach(ws=>{ws.pageSetup={orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,margins:{left:0.4,right:0.4,top:0.5,bottom:0.5,header:0.3,footer:0.3}};});
   return wb;
 }
+/* ########## SECCIÓN 6 · Prueba de impuestos (histórico por cliente) ########## */
+/* Una hoja con los 12 meses del 350 en columnas (casilla en la columna E, meses 1 a 12 desde la F) y el bloque de retención de ICA por bimestre: la misma distribución de la hoja «Datos Formularios» de la prueba, de modo que el archivo se puede volver a importar. a350 y a131 son los resultados de pruebaAnalisis. */
+function buildPruebaImpuestos(ExcelJS,cli,anio,a350,a131){
+  const wb=new ExcelJS.Workbook();wb.creator='Revisión de impuestos';
+  const ws=wb.addWorksheet('Datos Formularios',{views:[{state:'frozen',xSplit:5,ySplit:5,showGridLines:false}]});
+  const H=xf({bold:true,color:{argb:XC.white}}),N=xf(),B=xf({bold:true}),G=xf({color:{argb:'FF7F7F7F'},italic:true,size:9});
+  ws.columns=[{width:34},{width:16},{width:5},{width:5},{width:8},...Array.from({length:12},()=>({width:15})),{width:15}];
+  const raz=String((cli&&cli.razon)||'Cliente'),nit=String((cli&&cli.nit)||'');
+  ws.getCell('A1').value='Prueba de impuestos '+anio+' · '+raz+(nit?' · NIT '+nit:'');ws.getCell('A1').font=xf({bold:true,size:13});
+  ws.getCell('A2').value='Cifras tomadas de las declaraciones (borrador, presentada, Excel o digitadas). Este libro se puede volver a importar en la app.';ws.getCell('A2').font=G;
+  const M=MESES3;ws.getCell('A3').value='Retención en la fuente · formulario 350';ws.getCell('A3').font=B;
+  for(let n=1;n<=12;n++){const c=ws.getCell(3,5+n);c.value=M[n-1]+' '+anio;c.font=B;c.alignment={horizontal:'center'};}
+  const hdr=ws.getRow(5);hdr.getCell(1).value='Concepto';hdr.getCell(2).value='Persona';hdr.getCell(5).value='Casilla';
+  for(let n=1;n<=12;n++)hdr.getCell(5+n).value=n;
+  for(let j=1;j<=17;j++){const c=hdr.getCell(j);c.font=H;c.fill=xfill(XC.navy);c.alignment={horizontal:'center'};c.border=BOX;}
+  const por=new Map(a350.filas.map(f=>[+f.per.slice(5,7),f]));
+  const val=(n,k)=>{const f=por.get(n);return f&&f.reg&&f.reg.cas[k]!=null?f.reg.cas[k]:null;};
+  let r=6;
+  const fila=(txt,pers,cas)=>{const row=ws.getRow(r++);row.getCell(1).value=txt;row.getCell(2).value=pers;row.getCell(5).value=cas;row.getCell(5).alignment={horizontal:'center'};
+    for(let n=1;n<=12;n++){const v=val(n,cas),c=row.getCell(5+n);if(v!==null){c.value=v;c.numFmt='#,##0';}c.font=N;c.border=BOX;}row.getCell(1).font=N;row.getCell(2).font=N;return row;};
+  const sec=t=>{const row=ws.getRow(r++);row.getCell(1).value=t;row.getCell(1).font=B;for(let j=1;j<=17;j++)row.getCell(j).fill=xfill(XC.silver);};
+  sec('Base sujeta a retención para pagos o abonos en cuenta');
+  for(const [t,bj,,bn] of F350_FILAS){if(bj)fila(t,'Persona jurídica',bj);if(bn)fila(t,'Persona natural',bn);}
+  sec('Retenciones a título de renta');
+  for(const [t,,rj,,rn] of F350_FILAS){if(rj)fila(t,'Persona jurídica',rj);if(rn)fila(t,'Persona natural',rn);}
+  sec('Totales del formulario');
+  const TOT=[[129,'Menos retenciones practicadas en exceso o indebidas'],[130,'Total retenciones renta y complementario'],[131,'IVA: a responsables del impuesto sobre las ventas'],[132,'IVA: practicadas a no residentes o no domiciliados'],[133,'IVA: menos retenciones en exceso o indebidas'],[134,'Total retenciones IVA'],[135,'Retenciones impuesto de timbre nacional'],[136,'Total retenciones'],[137,'Sanciones'],[138,'Total retenciones más sanciones']];
+  for(const [k,t] of TOT){const row=fila(t,'',k);if(k===130||k===134||k===136||k===138){row.getCell(1).font=B;}}
+  r++;
+  const txtFila=(t,fn,fmt)=>{const row=ws.getRow(r++);row.getCell(1).value=t;row.getCell(1).font=N;for(let n=1;n<=12;n++){const f=por.get(n),v=f?fn(f):null,c=row.getCell(5+n);if(v!==null&&v!==undefined&&v!==''){c.value=v;if(fmt)c.numFmt=fmt;}c.font=N;c.border=BOX;c.alignment={horizontal:'center'};}};
+  const dt=iso=>iso?new Date(isoDate(iso)*86400000+Date.UTC(1899,11,30)):null;
+  txtFila('NUMERO DEL FORMULARIO PREIMPRESO',f=>f.reg&&f.reg.nform?Number(f.reg.nform):null,'0');
+  txtFila('FECHA DE PRESENTACION DD-MM-AA',f=>f.reg?dt(f.reg.fechaPres):null,'dd-mm-yyyy');
+  txtFila('FECHA DE VENCIMIENTO',f=>dt(f.vence),'dd-mm-yyyy');
+  txtFila('DIFERENCIA EN DIAS (presentación - vencimiento)',f=>f.diasPres!==undefined?f.diasPres:null,'0');
+  r++;ws.getCell(r,1).value='RECIBO DE PAGO RENTA';ws.getCell(r,1).font=B;r++;
+  txtFila('NUMERO DEL FORMULARIO PREIMPRESO:',f=>f.reg&&f.reg.nrecibo?Number(f.reg.nrecibo):null,'0');
+  txtFila('TOTAL RETENCION A TITULO DE RENTA (total pagado)',f=>f.reg&&f.reg.pagado!=null?f.reg.pagado:null,'#,##0');
+  txtFila('FECHA DE CANCELACION DD-MM-AA:',f=>f.reg?dt(f.reg.fechaPago):null,'dd-mm-yyyy');
+  txtFila('DIFERENCIA EN DIAS (pago - vencimiento)',f=>f.diasPago!==undefined?f.diasPago:null,'0');
+  txtFila('ORIGEN DE LOS DATOS',f=>f.reg?PRUEBA_ORIGEN[f.reg.origen]||'':null);
+  r+=2;
+  // Retención de ICA por bimestre
+  const rt=ws.getRow(r++);rt.getCell(1).value='RETENCION DE ICA';rt.getCell(1).font=xf({bold:true,size:12});
+  const bh=ws.getRow(r++);bh.getCell(1).value='Retención de ICA · formulario 131';bh.getCell(1).font=B;
+  const hb=ws.getRow(r++);hb.getCell(2).value='Sigla';hb.getCell(1).value='Concepto';for(let b=1;b<=6;b++)hb.getCell(5+b).value=b;
+  for(let j=1;j<=11;j++){const c=hb.getCell(j);c.font=H;c.fill=xfill(XC.navy);c.alignment={horizontal:'center'};c.border=BOX;}
+  const porB=new Map(a131.filas.map(f=>[+f.per.slice(6,7),f]));
+  const ROT={BR:'Base de la retención',RP:'Total de retenciones practicadas en el período',DR:'Descuento por devolución de retenciones',BH:'Total de retenciones a declarar',VS:'Sanciones',HA:'Total saldo a cargo',VP:'Valor a pagar',IM:'Más: intereses de mora',TP:'Total a pagar'};
+  for(const k of F131){const row=ws.getRow(r++);row.getCell(1).value=ROT[k];row.getCell(2).value=k;row.getCell(1).font=N;row.getCell(2).font=B;row.getCell(2).alignment={horizontal:'center'};
+    for(let b=1;b<=6;b++){const f=porB.get(b),v=f&&f.reg&&f.reg.cas[k]!=null?f.reg.cas[k]:null,c=row.getCell(5+b);if(v!==null){c.value=v;c.numFmt='#,##0';}c.font=N;c.border=BOX;}}
+  const filaB=(t,fn,fmt)=>{const row=ws.getRow(r++);row.getCell(1).value=t;row.getCell(1).font=N;for(let b=1;b<=6;b++){const f=porB.get(b),v=f?fn(f):null,c=row.getCell(5+b);if(v!==null&&v!==undefined&&v!==''){c.value=v;if(fmt)c.numFmt=fmt;}c.font=N;c.border=BOX;c.alignment={horizontal:'center'};}};
+  filaB('NUMERO DE DECLARACION PREIMPRESO:',f=>f.reg&&f.reg.nform?f.reg.nform:null,'@');
+  filaB('FECHA DE PRESENTACION DD-MM-AA',f=>f.reg?dt(f.reg.fechaPres):null,'dd-mm-yyyy');
+  filaB('FECHA DE VENCIMIENTO',f=>dt(f.vence),'dd-mm-yyyy');
+  filaB('FECHA DE CANCELACION DD-MM-AA:',f=>f.reg?dt(f.reg.fechaPago):null,'dd-mm-yyyy');
+  filaB('TOTAL PAGADO',f=>f.reg&&f.reg.pagado!=null?f.reg.pagado:null,'#,##0');
+  // Alertas
+  const wa=wb.addWorksheet('Alertas');wa.columns=[{width:22},{width:16},{width:110}];
+  ['Período','Tipo','Detalle'].forEach((t,j)=>{const c=wa.getRow(1).getCell(j+1);c.value=t;c.font=H;c.fill=xfill(XC.navy);});
+  let ra=2;const TIPO={cuadre:'Cuadre',tarde:'Fecha',pago:'Pago',variacion:'Variación'};
+  for(const [nom,a] of [['Retención en la fuente',a350],['Retención de ICA',a131]])for(const f of a.filas)for(const al of f.alertas){const row=wa.getRow(ra++);row.getCell(1).value=nom+' · '+f.etiqueta;row.getCell(2).value=TIPO[al.k]||al.k;row.getCell(3).value=al.t;row.eachCell(c=>{c.font=N;c.alignment={wrapText:true,vertical:'top'};});}
+  if(ra===2){wa.getRow(2).getCell(1).value='Sin alertas en los períodos cargados.';wa.getRow(2).getCell(1).font=N;}
+  return wb;}
+
 
 /* ÍNDICE · ui — Interfaz (pantallas, eventos y almacenamiento)
    Para ir a una sección, busca «SECCIÓN n». Los números de línea actuales: node herramientas/indice_codigo.js
@@ -13460,7 +13681,7 @@ const ICA_DEF={icaTarifa:'9.66',icaTarifaAnterior:'',icaActividad:'',icaAvisos:'
 /* Programas contables del selector del perfil: «Detectar automáticamente» y los adaptadores (los que aún no tienen lector se marcan) */
 const SOFTWARE_OPTS=[{v:'',t:'Detectar automáticamente'}].concat(ADAPTADORES.map(a=>({v:a.id,t:a.nombre+(a.estado==='esqueleto'?' (aún sin lector)':'')})));
 function newClient(){return{...ICA_DEF,id:'c'+Date.now().toString(36),razon:'',nit:'',socio:'',encargado:'',auditor:'',atencion:[],tipo:'Persona jurídica',iva:'',periodicidad:'Bimestral',software:'',
-  granContrib:'No',municipio:'Bogotá D.C.',icaRegimen:'No',agenteReteICA:'No',ctaPagoRica:'236899',ctaRetRtf:'2365',ctaRetIva:'2367',ctaRetIca:'2368',informesHechos:{},uvtEspecial:0,tol:1000,ctaPago:'236575',gasto:'51,52,61,62,71,72,73,28',gastoExcl:'5105,5115,5160',omitUvt:10,omitModo:'Tabla 2026 por concepto',exentos:'',tarifaEsp:'',tipoPersona:'',fijos:'',notas:'',rules:clone(DEFAULT_RULES),periods:{},_new:true};}
+  granContrib:'No',municipio:'Bogotá D.C.',icaRegimen:'No',agenteReteICA:'No',ctaPagoRica:'236899',ctaRetRtf:'2365',ctaRetIva:'2367',ctaRetIca:'2368',informesHechos:{},prueba:{},uvtEspecial:0,tol:1000,ctaPago:'236575',gasto:'51,52,61,62,71,72,73,28',gastoExcl:'5105,5115,5160',omitUvt:10,omitModo:'Tabla 2026 por concepto',exentos:'',tarifaEsp:'',tipoPersona:'',fijos:'',notas:'',rules:clone(DEFAULT_RULES),periods:{},_new:true};}
 function pkeyAct(){return S.imp==='retefuente'?S.period:S.imp+':'+(S.per[S.imp]||'sin-periodo');}
 function pdata(){const c=cur();const k=pkeyAct();return c.periods[k]=c.periods[k]||{meta:{visita:'',corte:'',prevDecl:''},ck:{},summary:null,ranAt:null};}
 function periodosActual(c){return S.imp==='retefuente'?[]:periodosImp(c,allCals(),S.imp);}
@@ -13483,7 +13704,7 @@ async function persist(c){
   if(S.db){try{const o=clone(c);delete o._new;await S.db.doc('clients/'+c.id).set(o);}catch(e){toast('No pude guardar en el espacio compartido; quedó en este navegador.');}}
 }
 let tmr=null;function persistSoon(){clearTimeout(tmr);tmr=setTimeout(()=>{const c=cur();if(c)persist(c);},600);}
-function migrate(c){if(!Array.isArray(c.atencion))c.atencion=[];if(!c.informesHechos||typeof c.informesHechos!=='object'||Array.isArray(c.informesHechos))c.informesHechos={};if(c.ctaRetRtf==null)c.ctaRetRtf='2365';if(c.ctaRetIva==null)c.ctaRetIva='2367';if(c.ctaRetIca==null)c.ctaRetIca='2368';if(c.software==null)c.software='';else if(c.software&&!adaptadorPor(c.software)){const id=softwareDesdeTexto(c.software);if(id)c.software=id;else{c.softwareTxt=c.software;c.software='';}}   // el texto libre de versiones anteriores pasa a un programa de la lista (o se conserva aparte)
+function migrate(c){if(!Array.isArray(c.atencion))c.atencion=[];if(!c.informesHechos||typeof c.informesHechos!=='object'||Array.isArray(c.informesHechos))c.informesHechos={};if(!c.prueba||typeof c.prueba!=='object'||Array.isArray(c.prueba))c.prueba={};if(c.ctaRetRtf==null)c.ctaRetRtf='2365';if(c.ctaRetIva==null)c.ctaRetIva='2367';if(c.ctaRetIca==null)c.ctaRetIca='2368';if(c.software==null)c.software='';else if(c.software&&!adaptadorPor(c.software)){const id=softwareDesdeTexto(c.software);if(id)c.software=id;else{c.softwareTxt=c.software;c.software='';}}   // el texto libre de versiones anteriores pasa a un programa de la lista (o se conserva aparte)
   for(const [k,v] of Object.entries(ICA_DEF))if(c[k]==null)c[k]=v;if(!c.rules)return;if(c.municipio==null)c.municipio='Bogotá D.C.';if(c.icaRegimen==null)c.icaRegimen='No';if(c.agenteReteICA==null)c.agenteReteICA='No';if(c.ctaPagoRica==null)c.ctaPagoRica='236899';if(!['Bimestral','Cuatrimestral','No presenta'].includes(c.periodicidad))c.periodicidad='Bimestral';if(c.granContrib==null)c.granContrib='No';if(c.uvtEspecial==null)c.uvtEspecial=(c.uvt&&+c.uvt!==52374)?+c.uvt:0;   // la UVT ya no se guarda por cliente: una UVT distinta a la oficial pasa a «especial»
   const conBal=!!(c.ctasBalance&&c.ctasBalance.ctas&&c.ctasBalance.ctas.length);   // con un balance cargado, las filas que no aparecen en él se quitaron a propósito: no se reponen
   if(!conBal)[['236703','IVA 132'],['236704','IVA 131']].forEach(([p,k])=>{if(!c.rules.some(r=>String(r.p)===p))c.rules.splice(Math.max(0,c.rules.findIndex(r=>String(r.p)==='2367')),0,{p,c:k,m:0});});c.rules.forEach(r=>{if(r.c==='RTE IVA')r.c='IVA 131';if(r.c==='EXTERIOR')r.c='EXTERIOR SIN CONVENIO';});if(c.tarifaEsp==null)c.tarifaEsp='';if(c.tipoPersona==null)c.tipoPersona='';if(!conBal&&!c.rules.some(r=>String(r.p)==='23653001'))c.rules.splice(Math.max(0,c.rules.findIndex(r=>String(r.p)==='236530')),0,{p:'23653001',c:'ARRENDAMIENTOS',m:0});}
@@ -14729,7 +14950,7 @@ function tabChecklist(c){
 /* ---- Carpeta de trabajo (opcional): la última versión de cada check list se guarda también en una carpeta que la persona elige (Chrome y Edge).
    El archivo va del navegador a su carpeta; no pasa por ningún servidor. Se reemplaza la versión anterior del mismo cliente y período (mismo nombre de archivo).
    Junto al Excel queda un registro liviano (fecha, resultado de las revisiones y checklist), sin datos de los terceros del cliente. La carpeta se recuerda en el navegador (IndexedDB). ---- */
-const APP_ENTREGA='fase4b-entrega87';
+const APP_ENTREGA='fase4b-entrega88';
 const carpetaSoportada=()=>typeof window.showDirectoryPicker==='function'&&!!window.indexedDB;
 function idbCarpeta(modo,valor){const llave=cuentaFirma()?'carpeta:'+cuentaFirma().firma_id:'carpeta';return new Promise((res,rej)=>{try{const rq=indexedDB.open('mesa_carpeta',1);rq.onupgradeneeded=()=>rq.result.createObjectStore('h');rq.onerror=()=>rej(rq.error);
   rq.onsuccess=()=>{const db=rq.result,tx=db.transaction('h',modo==='get'?'readonly':'readwrite'),st=tx.objectStore('h'),r=modo==='get'?st.get(llave):modo==='set'?st.put(valor,llave):st.delete(llave);r.onerror=()=>rej(r.error);tx.oncomplete=()=>{db.close();res(modo==='get'?r.result:true);};tx.onerror=()=>rej(tx.error);};}catch(e){rej(e);}});}
@@ -14933,8 +15154,8 @@ async function infCambiarCliente(id){   // como al abrir un cliente desde el tab
 function infRender(){const y=window.scrollY;render();try{window.scrollTo(0,y);}catch(e){}}
 function viewInformes(){
   if(!S.clients.some(x=>!x._new))return viewInformeCliente();
-  const t=S.infTab==='control'?'control':'cliente';
-  return`<div class="inf-seg inf-tabs" role="group" aria-label="Informes"><button type="button" data-ia="tab-cliente" aria-pressed="${t==='cliente'}">Informe del cliente</button><button type="button" data-ia="tab-control" aria-pressed="${t==='control'}">Control del mes</button></div>`+(t==='control'?viewControlInformes():viewInformeCliente());}
+  const t=S.infTab==='control'?'control':S.infTab==='prueba'?'prueba':'cliente';
+  return`<div class="inf-seg inf-tabs" role="group" aria-label="Informes"><button type="button" data-ia="tab-cliente" aria-pressed="${t==='cliente'}">Informe del cliente</button><button type="button" data-ia="tab-control" aria-pressed="${t==='control'}">Control del mes</button><button type="button" data-ia="tab-prueba" aria-pressed="${t==='prueba'}">Prueba de impuestos</button></div>`+(t==='control'?viewControlInformes():t==='prueba'?viewPrueba():viewInformeCliente());}
 function viewInformeCliente(){
   const c=cur(),lista=S.clients.filter(x=>!x._new||(c&&x.id===c.id)).sort((p,q)=>String(p.razon||'').localeCompare(String(q.razon||''),'es'));
   if(!c&&!lista.length)return`<div class="empty"><h2>Informes</h2><p>Abre un cliente desde «Inicio» para preparar su informe: los datos del cliente salen de su perfil.</p></div>`;
@@ -14987,6 +15208,7 @@ function enlazarInformes(){
   const m=document.getElementById('main');if(!m)return;
   const sc0=m.querySelector('#inf_cli');if(sc0)sc0.addEventListener('change',()=>{if(sc0.value)infCambiarCliente(sc0.value);});   // el selector funciona también sin cliente abierto: elegirlo ya carga el informe
   m.querySelectorAll('[data-ia]').forEach(b=>{if(!b.dataset.enlazado){b.dataset.enlazado='1';b.addEventListener('click',()=>infAccion(b.dataset.ia));}});   // las acciones (pestañas, control del mes) funcionan también sin un informe abierto
+  enlazarPrueba(m);   // la prueba de impuestos funciona también sin un informe abierto
   const cm=m.querySelector('#ctl_mes');if(cm)cm.addEventListener('change',()=>{ctlEstado().mes=cm.value;infRender();});
   const cq=m.querySelector('#ctl_q');if(cq)cq.addEventListener('input',()=>{ctlEstado().q=cq.value;ctlRefrescar();});
   if(!S.inf)return;
@@ -15041,6 +15263,171 @@ async function infGenerar(){
     await saveFile(nombre,new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'}),true);
     if(I.autoMarcar&&marcarInforme(c,I.mesInf,hoyISO(),I.ctlNota)){await persist(c);infRender();infEstadoGuardado('✓ Informe generado y marcado como realizado ('+periodoLargoES(I.mesInf)+')','ok');}}
   catch(e){console.error(e);toast('No pude generar el informe en Word.');}}
+/* ---- Prueba de impuestos: histórico de declaraciones por cliente (retención en la fuente por mes, ReteICA por bimestre). Solo se guardan cifras. ---- */
+function prAniosConDatos(c){const a=new Set();for(const imp of Object.keys(PRUEBA_IMPS)){const p=c&&c.prueba&&typeof c.prueba==='object'?c.prueba[imp]:null;if(p&&typeof p==='object')for(const k of Object.keys(p))if(pruebaRegistro(c,imp,k))a.add(+k.slice(0,4));}return[...a].sort((x,y)=>y-x);}
+function prEstado(){const c=cur(),cid=c?c.id:null;
+  if(!S.prueba||S.prueba.cid!==cid){const ys=prAniosConDatos(c);S.prueba={cid,anio:ys.length?ys[0]:new Date().getFullYear(),imp:'retefuente',sel:null,ed:null,msg:null,busy:null,reemplazar:false};}
+  return S.prueba;}
+function prVenc(c,imp,anio){const o={},cals=allCals();for(const per of pruebaPeriodos(imp,anio)){let f=null;try{f=fechaObligacion(c,cals,imp,per);}catch(e){}if(f)o[per]=f;}return o;}
+function prRender(){infRender();}
+const prF=iso=>/^\d{4}-\d{2}-\d{2}$/.test(String(iso||''))?iso.slice(8,10)+'/'+iso.slice(5,7)+'/'+iso.slice(2,4):'';
+const prM=n=>n==null||n===''?'':fm(n);
+function viewPrueba(){
+  const c=cur(),lista=S.clients.filter(x=>!x._new||(c&&x.id===c.id)).sort((p,q)=>String(p.razon||'').localeCompare(String(q.razon||''),'es'));
+  const selCli=`<label for="inf_cli">Cliente</label><select id="inf_cli" aria-label="Cliente de la prueba de impuestos">${c?'':'<option value="">Elige un cliente…</option>'}${lista.map(x=>`<option value="${esc(x.id)}" ${c&&x.id===c.id?'selected':''}>${esc(x.razon||'(sin nombre)')}${x.nit?' · '+esc(x.nit):''}</option>`).join('')}</select>`;
+  if(!c)return`<div class="panel"><h3>Prueba de impuestos</h3><p class="hint">Elige el cliente: aquí queda, mes a mes, lo que dice cada declaración (retención en la fuente y ReteICA), sin volver a digitarla.</p><div class="inf-cli-sel">${selCli}</div></div>`;
+  const P=prEstado(),imp=P.imp,an=pruebaAnalisis(c,imp,P.anio,{venc:prVenc(c,imp,P.anio),tol:+c.tol||1000});
+  const anios=[...new Set([...prAniosConDatos(c),new Date().getFullYear(),P.anio])].sort((a,b)=>b-a);
+  const tab=k=>`<button type="button" data-pa="imp:${k}" aria-pressed="${imp===k}">${esc(PRUEBA_IMPS[k].nombre)}</button>`;
+  const R=imp==='retefuente'?[['Estado',f=>f.reg?'✓ '+esc((PRUEBA_ORIGEN[f.reg.origen]||'').replace('Declaración presentada','Presentada').replace('Prueba de impuestos (Excel)','Excel').replace('Tomado de la revisión','Revisión').replace('Digitado a mano','A mano')):'—'],
+      ['Retención de renta (130)',f=>f.tot?prM(f.tot.renta):'','n'],['Retención de IVA (134)',f=>f.tot?prM(f.tot.iva):'','n'],['Total retenciones (136)',f=>f.tot?prM(f.tot.retenido):'','n'],['Total a pagar (138)',f=>f.tot?prM(f.tot.pagar):'','n tot']]
+    :[['Estado',f=>f.reg?'✓ '+esc((PRUEBA_ORIGEN[f.reg.origen]||'').replace('Declaración presentada','Presentada').replace('Prueba de impuestos (Excel)','Excel').replace('Tomado de la revisión','Revisión').replace('Digitado a mano','A mano')):'—'],
+      ['Base de la retención (BR)',f=>f.tot?prM(f.tot.base):'','n'],['Retención practicada (RP)',f=>f.tot?prM(f.tot.retenido):'','n'],['Total a pagar (TP)',f=>f.tot?prM(f.tot.pagar):'','n tot']];
+  R.push(['Formulario No.',f=>f.reg?esc(f.reg.nform):'','n'],['Presentada',f=>f.reg?prF(f.reg.fechaPres):''],['Vence',f=>prF(f.vence)],['Días de presentación',f=>f.diasPres===undefined?'':`<span class="${f.diasPres>0?'pr-mal':'pr-ok'}">${f.diasPres}</span>`],
+    ['Pagado',f=>f.reg&&f.reg.pagado!=null?prM(f.reg.pagado):'','n'],['Fecha de pago',f=>f.reg?prF(f.reg.fechaPago):''],['Alertas',f=>f.reg?(f.alertas.length?`<span class="pr-mal" title="${esc(f.alertas.map(a=>a.t).join(' · '))}">${f.alertas.length}</span>`:'<span class="pr-ok">0</span>'):'']);
+  const head=an.filas.map(f=>`<th scope="col" class="${f.per===P.sel?'sel':''}"><button type="button" class="pr-col${f.reg?' ok':''}" data-pa="sel:${esc(f.per)}" aria-label="${esc(f.etiqueta)}: ${f.reg?'ver o editar':'cargar'}">${esc(f.etiqueta)}</button></th>`).join('');
+  const body=R.map(([t,fn,cl])=>`<tr><th scope="row">${esc(t)}</th>${an.filas.map(f=>`<td class="${cl||''}${f.per===P.sel?' sel':''}">${fn(f)}</td>`).join('')}</tr>`).join('');
+  const hayAlertas=an.filas.filter(f=>f.alertas.length);
+  const alertas=hayAlertas.length?`<ul class="pr-alertas">${hayAlertas.map(f=>f.alertas.map(a=>`<li><b>${esc(f.etiqueta)}</b>: ${esc(a.t)}</li>`).join('')).join('')}</ul>`:'';
+  const tieneAlgo=prAniosConDatos(c).length>0;
+  const msg=P.msg?`<p class="inf-chip ${P.msg.ok?'ok':'mal'}" role="status">${esc(P.msg.t)}</p>`:'';
+  return`<div class="panel pr-panel"><h3>Prueba de impuestos · ${esc(c.razon||'cliente')}</h3>
+    <p class="hint">Aquí queda, mes a mes, lo que dice cada declaración. Se llena con la declaración presentada o el borrador (PDF o Excel), con tu prueba de impuestos en Excel, o a mano. Solo se guardan las cifras, no los archivos.</p>
+    <div class="inf-cli-sel">${selCli}</div>
+    <div class="pr-barra"><div class="inf-seg" role="group" aria-label="Impuesto">${tab('retefuente')}${tab('reteica')}</div>
+      <label for="pr_anio">Año</label><select id="pr_anio" aria-label="Año de la prueba">${anios.map(y=>`<option value="${y}" ${y===P.anio?'selected':''}>${y}</option>`).join('')}</select>
+      <span class="hint">${an.con} de ${an.filas.length} períodos cargados · ${an.alertas} ${an.alertas===1?'alerta':'alertas'}</span></div>
+    ${P.busy?`<p class="inf-chip" role="status">${esc(P.busy)}</p>`:''}${msg}
+    <div class="pr-scroll"><table class="pr-tabla"><caption class="sr-only">${esc(PRUEBA_IMPS[imp].nombre)} ${P.anio}</caption><thead><tr><th scope="col"></th>${head}</tr></thead><tbody>${body}</tbody></table></div>
+    <p class="hint">Toca un período para cargarlo, verlo o corregirlo.</p>${alertas}
+    <div class="pr-acciones"><label class="btn ghost file"><span>Importar mi prueba de impuestos (Excel)</span><input type="file" id="pr_xls" accept=".xlsx,.xlsm,.xls" aria-label="Importar la prueba de impuestos en Excel"></label>
+      <label class="pr-chk"><input type="checkbox" id="pr_reemp" ${P.reemplazar?'checked':''}> Reemplazar los períodos que ya tengo guardados</label>
+      <button class="btn ghost" type="button" data-pa="exp" ${tieneAlgo?'':'disabled'}>Exportar a Excel</button>
+      <button class="btn ghost" type="button" data-pa="borrar-todo" ${tieneAlgo?'':'disabled'}>Borrar el histórico de este cliente</button></div></div>`+(P.ed?prEditor(c,P):'');}
+function prCasLimpio(E){return pruebaLimpiarCas(E.imp,E.cas);}
+function prEditor(c,P){
+  const E=P.ed,imp=E.imp,cas=prCasLimpio(E),nCas=Object.keys(cas).length,cu=pruebaCuadres(imp,cas,+c.tol||1000);
+  const inp=(k,lbl)=>`<input class="pr-n" inputmode="numeric" autocomplete="off" data-pc="${k}" value="${esc(E.cas[k]==null?'':prM(E.cas[k]))}" placeholder="${k}" aria-label="${esc(lbl)}">`;
+  let tabla='';
+  if(imp==='retefuente'){
+    tabla=`<table class="pr-grid"><thead><tr><th scope="col">Concepto</th><th scope="col">Base · jurídicas</th><th scope="col">Retención · jurídicas</th><th scope="col">Base · naturales</th><th scope="col">Retención · naturales</th></tr></thead><tbody>`+
+      F350_FILAS.map(([t,bj,rj,bn,rn])=>`<tr><th scope="row">${esc(t)}</th>${[[bj,'base personas jurídicas'],[rj,'retención personas jurídicas'],[bn,'base personas naturales'],[rn,'retención personas naturales']].map(([k,n])=>k?`<td>${inp(k,t+', '+n+', casilla '+k)}</td>`:'<td class="pr-na">—</td>').join('')}</tr>`).join('')+
+      `</tbody></table><table class="pr-grid pr-tot"><tbody>`+[[129,'Menos retenciones practicadas en exceso o indebidas'],[130,'Total retenciones renta y complementario'],[131,'IVA · a responsables del impuesto sobre las ventas'],[132,'IVA · practicadas a no residentes o no domiciliados'],[133,'IVA · menos retenciones en exceso o indebidas'],[134,'Total retenciones IVA'],[135,'Retenciones impuesto de timbre nacional'],[136,'Total retenciones'],[137,'Sanciones'],[138,'Total retenciones más sanciones']].map(([k,t])=>`<tr><th scope="row">${k} · ${esc(t)}</th><td>${inp(k,t+', casilla '+k)}</td></tr>`).join('')+`</tbody></table>`;
+  }else{
+    const ROT={BR:'Base de la retención',RP:'Total de retenciones practicadas en el período',DR:'Descuento por devolución de retenciones',BH:'Total de retenciones a declarar',VS:'Sanciones',HA:'Total saldo a cargo',VP:'Valor a pagar',IM:'Más: intereses de mora',TP:'Total a pagar'};
+    tabla=`<table class="pr-grid pr-tot"><tbody>`+F131.map(k=>`<tr><th scope="row">${k} · ${esc(ROT[k])}</th><td>${inp(k,ROT[k]+', '+k)}</td></tr>`).join('')+`</tbody></table>`;}
+  const aviso=E.msg?`<p class="inf-chip ${E.msg.ok?'ok':'mal'}" role="status">${esc(E.msg.t)}</p>`:'';
+  const cuad=nCas?`<ul class="pr-cuadres">${cu.map(q=>`<li class="${q.ok?'pr-ok':'pr-mal'}">${q.ok?'✓':'✗'} ${esc(q.txt)}${q.ok?'':' · debía dar $'+fm(q.esperado)+' y trae $'+fm(q.declarado)}</li>`).join('')||'<li class="hint">Faltan casillas de totales para comprobar las sumas.</li>'}</ul>`:'';
+  const rev=imp==='retefuente'&&hasForm()&&S.cas&&Object.keys(S.cas).length>=8&&S.period?`<button class="btn ghost" type="button" data-pa="revision">Usar el borrador cargado en la revisión (${esc(periodoLargoES(S.period))})</button>`:'';
+  const op=Object.keys(PRUEBA_ORIGEN).filter(k=>k!=='excel'||E.origen==='excel').map(k=>`<option value="${k}" ${E.origen===k?'selected':''}>${esc(PRUEBA_ORIGEN[k])}</option>`).join('');
+  return`<div class="panel pr-ed" id="pr_editor"><h3>${esc(PRUEBA_IMPS[imp].nombre)} · ${esc(periodoLargoES(E.per))} <span class="inf-chip ${E.ya?'ok':''}">${E.ya?'Ya guardado':'Sin guardar'}</span></h3>
+    <p class="hint">Sube la declaración o el borrador (PDF, imagen o Excel), o digita las casillas. Revisa las cifras y pulsa «Guardar en la prueba».</p>
+    <div class="pr-acciones"><label class="btn file"><span>Cargar declaración o borrador</span><input type="file" id="pr_arch" accept=".pdf,.xlsx,.xlsm,.xls,.png,.jpg,.jpeg" aria-label="Cargar la declaración o el borrador"></label>${rev}<button class="btn ghost" type="button" data-pa="grid">${E.grid||nCas?'Ocultar las casillas':'Digitar a mano'}</button></div>${aviso}
+    <div class="pr-campos"><label>Origen<select data-pf="origen">${op}</select></label>
+      <label>No. del formulario<input data-pf="nform" inputmode="numeric" value="${esc(E.nform)}" autocomplete="off"></label>
+      <label>Fecha de presentación<input type="date" data-pf="fechaPres" value="${esc(E.fechaPres)}"></label>
+      <label>Valor pagado<input data-pf="pagado" inputmode="numeric" value="${esc(E.pagado===''||E.pagado==null?'':prM(E.pagado))}" autocomplete="off"></label>
+      <label>Fecha de pago<input type="date" data-pf="fechaPago" value="${esc(E.fechaPago)}"></label>
+      <label>No. del recibo de pago<input data-pf="nrecibo" inputmode="numeric" value="${esc(E.nrecibo)}" autocomplete="off"></label>
+      <label class="pr-ancho">Nota<input data-pf="nota" value="${esc(E.nota)}" maxlength="500" autocomplete="off"></label></div>
+    ${nCas?`<p class="hint">${nCas} ${nCas===1?'casilla':'casillas'} con valor.</p>`:''}${cuad}
+    ${E.grid||nCas?`<details class="pr-det" ${E.grid?'open':''}><summary>Casillas del formulario</summary><div class="pr-scroll">${tabla}</div></details>`:''}
+    <div class="pr-acciones"><button class="btn" type="button" data-pa="guardar" ${nCas?'':'disabled'}>Guardar en la prueba</button>${E.ya?'<button class="btn ghost" type="button" data-pa="quitar">Quitar este período</button>':''}<button class="btn ghost" type="button" data-pa="cerrar">Cerrar</button></div></div>`;}
+function prAbrir(per){const c=cur(),P=prEstado();if(!c)return;const reg=pruebaRegistro(c,P.imp,per);P.sel=per;P.msg=null;
+  P.ed=reg?{imp:P.imp,per,cas:Object.assign({},reg.cas),origen:reg.origen,nform:reg.nform,fechaPres:reg.fechaPres,fechaPago:reg.fechaPago,nrecibo:reg.nrecibo,pagado:reg.pagado==null?'':String(reg.pagado),nota:reg.nota,archivo:reg.archivo,ya:true,grid:false,msg:null}
+    :{imp:P.imp,per,cas:{},origen:'borrador',nform:'',fechaPres:'',fechaPago:'',nrecibo:'',pagado:'',nota:'',archivo:'',ya:false,grid:false,msg:null};}
+/* Lectura del 350: texto del PDF (exacto) → imagen con OCR → Excel con casillas */
+async function pr350Leer(f,P){
+  const nombre=f.name,esPdf=/\.pdf$/i.test(nombre),esImg=/\.(png|jpe?g)$/i.test(nombre)||/^image\//.test(f.type||'');let r=null,L=[];
+  if(/\.(xlsx|xlsm|xls)$/i.test(nombre)){
+    const sh=await readSheetsCrudo(f);r=parseForm350Casillas(sh.map(s=>s.rows));
+    if(r.err){const pe=parsePruebaExcel(sh.map(s=>s.rows),P.anio);return{err:pe&&!pe.err?'Ese Excel parece tu prueba de impuestos completa: usa «Importar mi prueba de impuestos (Excel)».':'No reconocí las casillas del formulario 350 en ese Excel.'};}
+    return{cas:r.map,via:'Leído del Excel por número de casilla'};}
+  if(esPdf){
+    try{const pg=await calPages(f),p1=pg[0];L=await pdfLines(f);
+      if(p1&&p1.items.filter(i=>String(i.s).trim()).length>=150){const words=p1.items.filter(i=>String(i.s).trim()).map(i=>({t:String(i.s).trim(),x:i.x,y:p1.h-i.y,h:i.sz||8,c:100}));r=parseForm350Ocr(words);if(r.err)r=null;}}catch(e){r=null;}
+    if(r){const m=meta350Lineas(L);return{cas:r.map,via:'Leído del texto del PDF (exacto)',nform:m.nform,nit:nit350Lineas(L),anio:m.anio,mes:m.mes,faltantes:r.faltantes};}}
+  if(!esPdf&&!esImg)return{err:'Sube el PDF o la imagen del formulario 350, o un Excel con sus casillas.'};
+  P.busy='Leyendo la imagen en tu navegador. La primera vez descarga el lector (unos 10 MB) y tarda cerca de un minuto…';prRender();
+  let blob;try{blob=await pageImageBlob(f,300);}catch(e){return{err:'No pude abrir el archivo (el lector de PDF no cargó). Digita las casillas.'};}
+  let words;try{words=await ocrWords(blob,pc=>{P.busy='Leyendo la imagen… '+pc+'%';prRender();});}catch(e){return{err:'No pude cargar el lector de imágenes (necesita internet la primera vez). Digita las casillas.'};}
+  r=parseForm350Ocr(words);if(r.err)return{err:'No pude reconocer el formulario en la imagen. Digita las casillas.'};
+  return{cas:r.map,via:'Leído de la imagen (revisa las cifras)',dudosas:r.casillasDudosas,faltantes:r.faltantes};}
+async function pr131Leer(f){
+  const nombre=f.name;
+  if(/\.(xlsx|xlsm|xls)$/i.test(nombre)){const sh=await readSheetsCrudo(f);for(const s of sh){const x=parseForm131Excel(s.rows);if(x&&x.casillas&&Object.keys(x.casillas).length>=3)return{cas:x.casillas,via:'Leído del Excel',anio:x.anio,bim:x.bimMarcado,fechaPres:x.fechaPres,nits:x.nits};}return{err:'No reconocí el formulario 131 en ese Excel.'};}
+  if(/\.pdf$/i.test(nombre)){const L=await pdfLines(f);if(!L.length)return{err:'El PDF no tiene texto (es una imagen escaneada). Digita las casillas.'};const x=parseForm131Texto(L);if(!x)return{err:'No reconocí el formulario 131 en ese PDF (¿es la declaración de ReteICA de Bogotá?).'};
+    const m=meta131Lineas(L);return{cas:x.casillas,via:'Leído del texto del PDF (exacto)',anio:x.anio,bim:x.bimMarcado,fechaPres:x.fechaPres,nits:x.nits,nform:m.nform};}
+  return{err:'Para ReteICA sube el PDF o el Excel del formulario 131, o digita las casillas.'};}
+async function prLeerArchivo(f){
+  const c=cur(),P=prEstado(),E=P.ed;if(!c||!E)return;E.msg=null;P.busy='Leyendo «'+f.name+'»…';prRender();let d;
+  try{d=E.imp==='retefuente'?await pr350Leer(f,P):await pr131Leer(f);}catch(e){console.error(e);d={err:'No pude abrir el archivo (¿cargó el lector de PDF?). Prueba con otro archivo o digita las casillas.'};}
+  P.busy=null;
+  if(d.err){E.msg={t:d.err,ok:false};prRender();return;}
+  const nits=d.nits&&d.nits.length?d.nits:(d.nit?[d.nit]:[]);
+  if(nits.length&&!nits.some(n=>pruebaNitCoincide(n,c))){const nb=nitBase(nits[0]),otro=S.clients.find(x=>x.id!==c.id&&!x._new&&nitBase(x.nit)&&(nitBase(x.nit)===nb||nitBase(x.nit)===nb.slice(0,-1)));
+    E.msg={t:'Ese archivo es del NIT '+nits[0]+(otro?' ('+(otro.razon||'otro cliente')+')':'')+', no del cliente abierto ('+(c.nit||'sin NIT')+'). No lo cargué: elige el cliente correcto arriba.',ok:false};prRender();return;}
+  E.cas=pruebaLimpiarCas(E.imp,d.cas);E.archivo=f.name;if(d.nform)E.nform=d.nform;if(d.fechaPres)E.fechaPres=d.fechaPres;
+  let per=E.per,cambio='';
+  if(E.imp==='retefuente'&&d.anio&&d.mes)per=d.anio+'-'+String(d.mes).padStart(2,'0');else if(E.imp==='reteica'&&d.anio&&d.bim)per=d.anio+'-B'+d.bim;
+  if(per!==E.per&&pruebaPerValido(E.imp,per)){cambio=' El formulario es de '+periodoLargoES(per)+': lo puse en ese período.';E.per=per;P.sel=per;P.anio=+per.slice(0,4);const ya=pruebaRegistro(c,E.imp,per);E.ya=!!ya;if(ya)cambio+=' Ya tenías ese período guardado: al guardar se reemplaza.';}
+  const cu=pruebaCuadres(E.imp,E.cas,+c.tol||1000),mal=cu.filter(q=>!q.ok),extra=[];
+  if(d.faltantes&&d.faltantes.length)extra.push('casillas sin leer: '+d.faltantes.join(', '));if(d.dudosas&&d.dudosas.length)extra.push('casillas dudosas: '+d.dudosas.join(', '));
+  E.msg={t:d.via+'. '+(mal.length?'Las sumas NO cuadran ('+mal.map(q=>q.id).join(', ')+'): revisa las casillas antes de guardar.':cu.length?'Las sumas del formulario cuadran.':'Revisa las cifras antes de guardar.')+(extra.length?' · '+extra.join(' · '):'')+cambio+' Confirma y pulsa «Guardar en la prueba».',ok:!mal.length&&!(d.faltantes&&d.faltantes.length)};
+  prRender();}
+function prTraerRevision(){const c=cur(),P=prEstado(),E=P.ed;if(!c||!E||E.imp!=='retefuente')return;
+  E.cas=pruebaLimpiarCas('retefuente',S.cas);E.archivo=(S.data&&S.data.form&&S.data.form.names&&S.data.form.names[0])||'';E.origen='revision';
+  if(S.period&&pruebaPerValido('retefuente',S.period)&&S.period!==E.per){E.per=S.period;P.sel=S.period;P.anio=+S.period.slice(0,4);E.ya=!!pruebaRegistro(c,'retefuente',S.period);}
+  const mal=pruebaCuadres('retefuente',E.cas,+c.tol||1000).filter(q=>!q.ok);
+  E.msg={t:'Tomé las casillas del borrador que tienes cargado en la revisión ('+periodoLargoES(E.per)+'). '+(mal.length?'Las sumas NO cuadran: revisa antes de guardar.':'Las sumas cuadran.')+' Pulsa «Guardar en la prueba».',ok:!mal.length};prRender();}
+async function prGuardar(){const c=cur(),P=prEstado(),E=P.ed;if(!c||!E)return;
+  if(c._new){E.msg={t:'Este cliente aún no está guardado: guárdalo en la pestaña «Cliente» para conservar la prueba.',ok:false};prRender();return;}
+  const r=pruebaGuardar(c,E.imp,E.per,{cas:E.cas,nform:E.nform,fechaPres:E.fechaPres,fechaPago:E.fechaPago,nrecibo:E.nrecibo,pagado:E.pagado===''||E.pagado==null?null:E.pagado,origen:E.origen,nota:E.nota,archivo:E.archivo,hoy:hoyISO()});
+  if(r.err){E.msg={t:r.err,ok:false};prRender();return;}
+  try{await persist(c);P.msg={t:'Guardado: '+PRUEBA_IMPS[E.imp].nombre+' · '+periodoLargoES(E.per)+'.',ok:true};}catch(e){P.msg={t:'No pude guardar: quedó en este navegador.',ok:false};}
+  P.anio=+E.per.slice(0,4);P.sel=null;P.ed=null;prRender();}
+async function prImportarExcel(f){const c=cur(),P=prEstado();if(!c)return;
+  if(c._new){P.msg={t:'Guarda primero el cliente (pestaña «Cliente») para conservar la prueba.',ok:false};prRender();return;}
+  P.busy='Leyendo «'+f.name+'»…';P.msg=null;prRender();let r;
+  try{const sh=await readSheetsCrudo(f);r=parsePruebaExcel(sh.map(s=>s.rows),P.anio);}catch(e){console.error(e);r={err:'No pude abrir ese Excel. Verifica que sea .xlsx o .xlsm.'};}
+  P.busy=null;
+  if(r.err){P.msg={t:r.err,ok:false};prRender();return;}
+  if(r.nit&&pruebaNitCoincide(r.nit,c)===false){const nb=nitBase(r.nit),otro=S.clients.find(x=>x.id!==c.id&&!x._new&&nitBase(x.nit)&&(nitBase(x.nit)===nb||nitBase(x.nit)===nb.slice(0,-1)));
+    P.msg={t:'Esa prueba es del NIT '+r.nit+(otro?' ('+(otro.razon||'otro cliente')+')':'')+', no del cliente abierto ('+(c.nit||'sin NIT')+'). No importé nada: elige el cliente correcto.',ok:false};prRender();return;}
+  const res=pruebaImportarExcel(c,r,hoyISO(),P.reemplazar);
+  try{await persist(c);}catch(e){}
+  P.anio=r.anio;const mal=[];for(const imp of ['retefuente','reteica'])for(const per of pruebaPeriodos(imp,r.anio)){const g=pruebaRegistro(c,imp,per);if(g&&pruebaCuadres(imp,g.cas,+c.tol||1000).some(q=>!q.ok))mal.push(periodoCortoES(per));}
+  P.msg={t:'Importé '+r.meses+' '+(r.meses===1?'mes':'meses')+' de retención en la fuente y '+r.bimestres+' '+(r.bimestres===1?'bimestre':'bimestres')+' de ReteICA de '+r.anio+' ('+res.nuevos+' nuevos'+(res.reemplazados?', '+res.reemplazados+' reemplazados':'')+(res.omitidos?'; no toqué '+res.omitidos+' que ya tenías guardados':'')+').'+(mal.length?' Las sumas no cuadran en: '+mal.join(', ')+'.':' Las sumas de todos los períodos cuadran.')+(r.avisos&&r.avisos.length?' '+r.avisos[0]:''),ok:!mal.length};
+  P.sel=null;P.ed=null;prRender();}
+async function prExportar(){const c=cur(),P=prEstado();if(!c)return;
+  try{const t=+c.tol||1000,a1=pruebaAnalisis(c,'retefuente',P.anio,{venc:prVenc(c,'retefuente',P.anio),tol:t}),a2=pruebaAnalisis(c,'reteica',P.anio,{venc:prVenc(c,'reteica',P.anio),tol:t});
+    const wb=buildPruebaImpuestos(window.ExcelJS,c,P.anio,a1,a2),buf=await wb.xlsx.writeBuffer(),cli=String(c.razon||'Cliente').replace(/[^\p{L}\p{N} ._-]/gu,' ').replace(/\s+/g,' ').trim().slice(0,40).replace(/[. ]+$/,'');   // sin punto al final: «S.A.S.» + «.xlsx» no deja dos puntos
+    await saveFile('Prueba de impuestos '+P.anio+' - '+cli+'.xlsx',new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),true);}
+  catch(e){console.error(e);toast('No pude generar el Excel de la prueba.');}}
+async function prAccion(a){const c=cur(),P=prEstado();let m;
+  if((m=/^imp:(retefuente|reteica)$/.exec(a))){P.imp=m[1];P.sel=null;P.ed=null;P.msg=null;prRender();return;}
+  if((m=/^sel:(.+)$/.exec(a))){prAbrir(m[1]);prRender();try{const el=document.getElementById('pr_editor');if(el)el.scrollIntoView({block:'nearest'});}catch(e){}return;}
+  if(a==='cerrar'){P.sel=null;P.ed=null;prRender();return;}
+  if(a==='grid'&&P.ed){P.ed.grid=!P.ed.grid;prRender();return;}
+  if(a==='guardar'){await prGuardar();return;}
+  if(a==='revision'){prTraerRevision();return;}
+  if(a==='exp'){await prExportar();return;}
+  if(a==='quitar'&&P.ed&&c){if(!await pedirConfirmacion({titulo:'Quitar este período',texto:'Se borran las cifras guardadas de '+periodoLargoES(P.ed.per)+' en la prueba de impuestos de este cliente.',si:'Quitar',no:'Cancelar'}))return;
+    pruebaBorrar(c,P.ed.imp,P.ed.per);try{await persist(c);}catch(e){}P.msg={t:'Quité '+periodoLargoES(P.ed.per)+' de la prueba.',ok:true};P.sel=null;P.ed=null;prRender();return;}
+  if(a==='borrar-todo'&&c){if(!await pedirConfirmacion({titulo:'Borrar el histórico',texto:'Se borran todas las cifras de la prueba de impuestos de «'+(c.razon||'este cliente')+'» (todos los años). Exporta a Excel antes si quieres conservarlas.',si:'Borrar todo',no:'Cancelar'}))return;
+    pruebaBorrarTodo(c);try{await persist(c);}catch(e){}P.msg={t:'Borré el histórico de la prueba de este cliente.',ok:true};P.sel=null;P.ed=null;prRender();return;}}
+function enlazarPrueba(m){
+  m.querySelectorAll('[data-pa]').forEach(b=>{if(!b.dataset.enlazado){b.dataset.enlazado='1';b.addEventListener('click',()=>prAccion(b.dataset.pa));}});
+  const an=m.querySelector('#pr_anio');if(an)an.addEventListener('change',()=>{const P=prEstado();P.anio=+an.value;P.sel=null;P.ed=null;prRender();});
+  const xl=m.querySelector('#pr_xls');if(xl)xl.addEventListener('change',async()=>{const f=xl.files&&xl.files[0];if(f)await prImportarExcel(f);});
+  const rp=m.querySelector('#pr_reemp');if(rp)rp.addEventListener('change',()=>{prEstado().reemplazar=rp.checked;});
+  const ar=m.querySelector('#pr_arch');if(ar)ar.addEventListener('change',async()=>{const f=ar.files&&ar.files[0];if(f)await prLeerArchivo(f);});
+  m.querySelectorAll('[data-pc]').forEach(el=>el.addEventListener('change',()=>{const E=prEstado().ed;if(!E)return;const k=el.dataset.pc,key=E.imp==='retefuente'?+k:k,t=el.value.trim();
+    if(!t){delete E.cas[key];}else{const neg=/^\s*-/.test(t),d=t.replace(/\D/g,'');if(d)E.cas[key]=(neg?-1:1)*parseInt(d,10);else delete E.cas[key];}prRender();}));
+  m.querySelectorAll('[data-pf]').forEach(el=>{const ev=el.tagName==='SELECT'||el.type==='date'?'change':'input';el.addEventListener(ev,()=>{const E=prEstado().ed;if(!E)return;const k=el.dataset.pf;
+    if(k==='pagado'){E.pagado=el.value.replace(/\D/g,'');}else if(k==='nform'||k==='nrecibo'){E[k]=el.value.replace(/\D/g,'');}else E[k]=el.value;});
+    if(el.dataset.pf==='pagado')el.addEventListener('change',()=>{el.value=E_fmt(el.value);});});}
+function E_fmt(v){const d=String(v).replace(/\D/g,'');return d?fm(parseInt(d,10)):'';}
 /* Control del mes: todos los clientes con su informe realizado o pendiente */
 function ctlEstado(){if(!S.ctl)S.ctl={mes:infPeriodoPrev('retefuente'),filtro:'todos',q:''};return S.ctl;}
 function ctlTablaHtml(){
@@ -15067,7 +15454,7 @@ async function ctlAccion(a){
     await persist(c);infRender();infEstadoGuardado(c._new?'Este cliente aún no está guardado: guárdalo en la pestaña «Cliente» para conservar la marca.':'✓ Guardado en el perfil de '+(c.razon||'este cliente'),c._new?'mal':'ok');return true;}
   return false;}
 async function infAccion(a){
-  if(a==='tab-cliente'||a==='tab-control'){S.infTab=a==='tab-control'?'control':'cliente';infRender();return;}
+  if(a==='tab-cliente'||a==='tab-control'||a==='tab-prueba'){S.infTab=a==='tab-control'?'control':a==='tab-prueba'?'prueba':'cliente';infRender();return;}
   if(a.startsWith('ctl-')&&await ctlAccion(a))return;
   const I=S.inf;if(!I)return;
   const c=cur();
