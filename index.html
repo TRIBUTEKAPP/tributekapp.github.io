@@ -642,6 +642,10 @@ table.pend tr.pend-ok{opacity:.78}
 @media (min-width:1100px){.pr-pasos{grid-template-columns:repeat(3,minmax(0,1fr))}.pr-paso{grid-template-columns:1fr;gap:10px}.pr-paso .pr-num{width:30px;height:30px}.pr-paso .pr-tag{display:table;margin:6px 0 0}}
 .pr-paso{align-content:start}
 #railbody.vacio{min-height:auto;overflow:visible}
+/* Normatividad utilizada vive en la franja del cliente, encima del período (entrega 95) */
+.head-der{display:flex;flex-direction:column;align-items:flex-end;gap:8px;margin-left:auto}
+.head-norma{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border:1px solid rgba(255,255,255,.32);border-radius:999px;background:rgba(255,255,255,.12);color:var(--band-ink);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.head-norma .ic{width:16px;height:16px}.head-norma:hover{background:rgba(255,255,255,.22)}.head-norma:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 
 </style>
 </head>
@@ -14464,7 +14468,7 @@ function render(){
   <button class="nav-item" data-a="pend" ${S.view==='pend'?'aria-current="true"':''}>${ICO.cal}<span>Pendientes del mes</span>${pn?`<span class="badge" title="${pn} por revisar este mes" aria-label="${pn} pendientes por revisar este mes">${pn}</span>`:''}</button>
   <button class="nav-item" data-a="informes" ${S.view==='informes'&&S.infTab!=='prueba'?'aria-current="true"':''}>${ICO.doc}<span>Informes</span></button>
   <button class="nav-item" data-a="prueba" ${S.view==='informes'&&S.infTab==='prueba'?'aria-current="true"':''}>${ICO.doc}<span>Prueba de impuestos</span></button>
-  <button class="nav-item" data-a="norma" ${S.view==='norma'?'aria-current="true"':''}>${ICO.doc}<span>Normatividad utilizada</span></button>
+  ${S.view==='cliente'&&cur()?'':`<button class="nav-item" data-a="norma" ${S.view==='norma'?'aria-current="true"':''}>${ICO.doc}<span>Normatividad utilizada</span></button>`}
   <button class="btn rail-btn primary" data-a="new" ${cuentaFirma()&&cuentaFirma().rol==='lectura'?'disabled title="Tu rol es de solo lectura"':''}>${ICO.plus}Nuevo cliente</button></div>
   ${bloqueRail}
   <div class="foot">
@@ -14494,7 +14498,7 @@ function render(){
   const idPer=S.imp==='retefuente'?S.period:S.per[S.imp];
   const chipFecha=(()=>{if(!fv)return'';const ch=chipVence(fv);return ' <span class="chip '+ch.k+'" title="Vencimiento del período '+esc(idPer)+'">vence el '+esc(fmtFecha(fv))+' · '+esc(ch.t)+'</span>';})();
   main.innerHTML=bannerRespaldo()+avisoPerfil(c)+`<div class="head"><div><button class="hm-back" data-a="home">${ICO.back}Todos los clientes</button><h2>${esc(c.razon||'Nuevo cliente')}</h2><div class="meta">${esc(c.nit?'NIT '+c.nit:'Completa y guarda el perfil')}${c.encargado?' · Encargado: '+esc(c.encargado):''} <span class="chip na">${esc(IMP_NOMBRE[S.imp])}</span>${chipFecha}</div></div>
-   ${controlPeriodo(c)}</div>
+   <div class="head-der"><button type="button" class="head-norma" data-a="norma">${ICO.doc}Normatividad utilizada</button>${controlPeriodo(c)}</div></div>
    <div class="tabs imps" role="tablist" aria-label="Impuesto">${IMPS.map(i=>`<button role="tab" data-a="imp" data-t="${i}" aria-selected="${S.imp===i}">${IMP_NOMBRE[i]}${esImpControl(i)?' · control':''}</button>`).join('')}</div>
    <div class="tabs" role="tablist">${tabs.map(t=>`<button role="tab" data-a="tab" data-t="${t[0]}" aria-selected="${S.tab===t[0]}">${t[1]}</button>`).join('')}</div>
    ${(S.tab==='archivos'||S.tab==='cliente')&&(S.imp==='reteica'?S.rica.results:esImpControl(S.imp)?null:S.imp==='ica'?S.ica.results:S.results)?`<div class="row dlbar"><span class="hint">Ya hay una revisión ejecutada para este período.</span><button class="btn ghost" data-a="dl">Descargar papel de trabajo (.xlsx)</button><button class="btn ghost" data-a="informe" title="La carta de revisión de impuestos para el cliente, en Word">Generar informe (Word)</button>${carpetaLinea()}</div>`:''}
@@ -15128,7 +15132,7 @@ function tabChecklist(c){
 /* ---- Carpeta de trabajo (opcional): la última versión de cada check list se guarda también en una carpeta que la persona elige (Chrome y Edge).
    El archivo va del navegador a su carpeta; no pasa por ningún servidor. Se reemplaza la versión anterior del mismo cliente y período (mismo nombre de archivo).
    Junto al Excel queda un registro liviano (fecha, resultado de las revisiones y checklist), sin datos de los terceros del cliente. La carpeta se recuerda en el navegador (IndexedDB). ---- */
-const APP_ENTREGA='fase4b-entrega94';
+const APP_ENTREGA='fase4b-entrega95';
 const carpetaSoportada=()=>typeof window.showDirectoryPicker==='function'&&!!window.indexedDB;
 function idbCarpeta(modo,valor){const llave=cuentaFirma()?'carpeta:'+cuentaFirma().firma_id:'carpeta';return new Promise((res,rej)=>{try{const rq=indexedDB.open('mesa_carpeta',1);rq.onupgradeneeded=()=>rq.result.createObjectStore('h');rq.onerror=()=>rej(rq.error);
   rq.onsuccess=()=>{const db=rq.result,tx=db.transaction('h',modo==='get'?'readonly':'readwrite'),st=tx.objectStore('h'),r=modo==='get'?st.get(llave):modo==='set'?st.put(valor,llave):st.delete(llave);r.onerror=()=>rej(r.error);tx.oncomplete=()=>{db.close();res(modo==='get'?r.result:true);};tx.onerror=()=>rej(tx.error);};}catch(e){rej(e);}});}
